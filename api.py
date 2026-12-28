@@ -4,7 +4,8 @@ Threat Intelligence REST API
 =============================
 Flask API exposing threat data and platform controls.
 Run: python3 api.py
-Access from phone: http://10.0.0.60:5001/api/threats
+Set PW_API_HOST=0.0.0.0 to reach it from other devices on your network.
+Set PW_API_TOKEN to require a token for POST /api/run.
 """
 
 from flask import Flask, jsonify, request, send_from_directory
@@ -12,13 +13,17 @@ import sqlite3
 import json
 import os
 import subprocess
+import sys
 import threading
 from datetime import datetime
 
 app = Flask(__name__)
 
-DB_PATH = os.path.join(os.path.dirname(__file__), 'data', 'threats.db')
-BASE_DIR = os.path.dirname(__file__)
+import settings
+
+DB_PATH = str(settings.DB_PATH)
+BASE_DIR = str(settings.BASE_DIR)
+API_TOKEN = os.getenv("PW_API_TOKEN", "")
 
 # Track pipeline run state
 pipeline_state = {
@@ -65,6 +70,18 @@ def index():
     })
 
 
+def _analyst_status():
+    """Report whether the local LLM is actually reachable."""
+    try:
+        import requests
+        r = requests.get(f"{settings.OLLAMA_URL}/api/tags", timeout=2)
+        if r.status_code == 200:
+            return f"active ({settings.OLLAMA_MODEL})"
+    except Exception:
+        pass
+    return "offline (Ollama not reachable)"
+
+
 @app.route('/api/status')
 def status():
     """Platform status and statistics"""
@@ -79,7 +96,10 @@ def status():
                 SUM(CASE WHEN severity='Medium' THEN 1 ELSE 0 END) as medium,
                 SUM(CASE WHEN severity='Low' THEN 1 ELSE 0 END) as low,
                 MAX(collected_at) as last_collection,
-                SUM(CASE WHEN ai_summary IS NOT NULL AND ai_summary != '' THEN 1 ELSE 0 END) as ai_analyzed,
+                SUM(CASE WHEN ai_summary IS NOT NULL AND ai_summary != ''
+                         AND ai_summary NOT LIKE 'CVSS %'
+                         AND ai_summary NOT LIKE 'This % severity vulnerability affects%'
+                    THEN 1 ELSE 0 END) as ai_analyzed,
                 SUM(CASE WHEN mitre_tactics IS NOT NULL AND mitre_tactics != '' THEN 1 ELSE 0 END) as mitre_mapped
             FROM threats
         """)
@@ -93,15 +113,15 @@ def status():
             "pipeline": {
                 "running": pipeline_state["running"],
                 "last_run": pipeline_state["last_run"],
-                "schedule": "Every 6 hours (auto)",
+                "schedule": "set by your cron job",
             },
             "agents": {
                 "scout": "active",
-                "analyst": "active (llama3.1:8b)",
+                "analyst": _analyst_status(),
                 "watchdog": "active",
                 "reporter": "active",
                 "mitre_mapper": "active",
-                "alerter": "active"
+                "alerter": "active" if (settings.SMTP_HOST and settings.ALERT_EMAIL_TO) else "off (no SMTP settings)"
             }
         })
     except Exception as e:
@@ -308,7 +328,7 @@ def run_pipeline_background():
     pipeline_state["last_run"] = datetime.now().isoformat()
     try:
         result = subprocess.run(
-            ["python3", "main.py"],
+            [sys.executable, "main.py"],
             cwd=BASE_DIR,
             capture_output=True,
             text=True,
@@ -330,6 +350,8 @@ def run_pipeline_background():
 @app.route('/api/run', methods=['POST'])
 def trigger_run():
     """Trigger a manual collection run"""
+    if API_TOKEN and request.headers.get("Authorization") != f"Bearer {API_TOKEN}":
+        return jsonify({"error": "unauthorized"}), 401
     if pipeline_state["running"]:
         return jsonify({
             "status": "already_running",
@@ -363,9 +385,9 @@ def run_status():
 if __name__ == '__main__':
     print("\n🛡️  Threat Intelligence Platform API")
     print("=" * 40)
-    print(f"Local:   http://localhost:5001")
-    print(f"Phone:   http://10.0.0.60:5001")
-    print(f"Docs:    http://10.0.0.60:5001/")
+    host = os.getenv("PW_API_HOST", "127.0.0.1")
+    port = int(os.getenv("PW_API_PORT", "5001"))
+    print(f"Listening on http://{host}:{port}")
     print("=" * 40)
     print("\nEndpoints:")
     print("  GET  /api/status      — Platform stats")
@@ -376,4 +398,4 @@ if __name__ == '__main__':
     print("  GET  /api/run/status  — Run status")
     print("\nReady! ✅\n")
 
-    app.run(host='0.0.0.0', port=5001, debug=False)
+    app.run(host=host, port=port, debug=False)

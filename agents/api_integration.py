@@ -2,7 +2,7 @@
 """
 API Integration Layer - Threat Intelligence Feeds
 ======================
-Connect to real threat data sources: NVD, CISA, MalwareBazaar
+Connect to official threat data sources: NVD CVE API 2.0 and CISA KEV.
 """
 
 import requests
@@ -11,6 +11,8 @@ from datetime import datetime
 from rich.console import Console
 from rich.table import Table
 
+import settings
+
 console = Console()
 
 class ThreatAPI:
@@ -18,12 +20,10 @@ class ThreatAPI:
     
     def __init__(self):
         self.base_urls = {
-            'nvd': 'https://services.nvd.nist.gov/rest/json/cves/2.0',
-            'cisa_kev': 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json',
-            'malwarebazaar': 'https://firewall-mon.surge.sh/feed/urlhaus',
-            'github_cve': 'https://raw.githubusercontent.com/JT3N/CVE-List/main/data.json'
+            'nvd': settings.NVD_API_URL,
+            'cisa_kev': settings.CISA_KEV_URL,
         }
-        self.api_key = ''  # NVD API key (optional, for rate limiting)
+        self.api_key = settings.NVD_API_KEY  # optional, raises NVD rate limits
     
     def fetch_nvd_threats(self, cve_id=None, limit=100):
         """Fetch CVE data from NVD API"""
@@ -46,7 +46,7 @@ class ThreatAPI:
             if self.api_key:
                 params['apiKey'] = self.api_key
             
-            response = requests.get(url, params=params, timeout=30)
+            response = requests.get(url, params=params, timeout=settings.HTTP_TIMEOUT)
             
             if response.status_code == 200:
                 data = response.json()
@@ -92,6 +92,7 @@ class ThreatAPI:
 
                     threat = {
                         'id': f"SCOUT-{len(threats)+1:04d}",
+                        'source': 'NVD',
                         'cve_id': cve_data.get('id'),
                         'title': raw_title,
                         'description': description_text[:200] + '...' if len(description_text) > 200 else description_text,
@@ -126,16 +127,19 @@ class ThreatAPI:
         
         try:
             url = self.base_urls['cisa_kev']
-            response = requests.get(url, timeout=30)
+            response = requests.get(url, timeout=settings.HTTP_TIMEOUT)
             
             if response.status_code == 200:
                 data = response.json()
-                vulns = data.get('vulnerabilities', [])[:limit]
+                # Newest additions first, so a small limit shows recent exploits
+                vulns = sorted(data.get('vulnerabilities', []),
+                               key=lambda v: v.get('dateAdded', ''), reverse=True)[:limit]
                 
                 threats = []
                 for v in vulns:
                     threat = {
                         'id': v.get('cveID', f'CISA-{len(threats)+1:04d}'),
+                        'source': 'CISA KEV',
                         'cve_id': v.get('cveID', 'Unknown'),
                         'title': v.get('vulnerabilityName', 'Unknown'),
                         'description': v.get('shortDescription', ''),
@@ -160,44 +164,6 @@ class ThreatAPI:
                 
         except Exception as e:
             console.print(f"[red]✗ Error fetching CISA KEV: {str(e)}[/red]")
-            return []
-    
-    def fetch_malwarebazaar(self):
-        """Fetch malware samples from MalwareBazaar"""
-        console.print("[yellow]📥 Checking MalwareBazaar for active malware...[/yellow]")
-        
-        try:
-            # MalwareBazaar feed URL
-            url = self.base_urls['malwarebazaar']
-            response = requests.get(url, timeout=30)
-            
-            if response.status_code == 200:
-                # MalwareBazaar returns JSON array of hashes
-                samples = response.json()[:5]  # Limit to 5 for demo
-                
-                threats = []
-                for sample in samples:
-                    threat = {
-                        'id': f"MALWARE-{len(threats)+1:04d}",
-                        'cve_id': 'MALWARE-FAMILY',
-                        'title': f"Malware Family: {sample.get('alias', 'Unknown')}",
-                        'description': f"Active malware sample detected. Bazaar first seen: {sample.get('firstSeen', 'N/A')}",
-                        'cvss_score': 9.0,  # Malware is always critical
-                        'severity': 'Critical',
-                        'exploit_available': True,
-                        'known_exploit': True,
-                        'malware_family': sample.get('alias', 'Unknown')
-                    }
-                    threats.append(threat)
-                
-                console.print(f"[green]✓ Retrieved {len(threats)} malware samples[/green]")
-                return threats
-            else:
-                console.print("[yellow]⚠️ MalwareBazaar feed unavailable (expected in demo) / yellow]")
-                return []
-                
-        except Exception as e:
-            console.print(f"[red]✗ Error fetching MalwareBazaar: {str(e)}[/red]")
             return []
     
     def _calculate_severity(self, cvss_score):
@@ -246,10 +212,6 @@ class ThreatAPI:
         # Fetch from CISA KEV
         cev_threats = self.fetch_cisa_kev()
         all_threats.extend(cev_threats)
-        
-        # Fetch from MalwareBazaar
-        malware_threats = self.fetch_malwarebazaar()
-        all_threats.extend(malware_threats)
         
         console.print(f"[green]✓ Total threats collected: {len(all_threats)}[/green]")
         

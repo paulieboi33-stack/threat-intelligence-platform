@@ -10,13 +10,15 @@ from rich.console import Console
 from rich.panel import Panel
 from datetime import datetime
 
+import settings
+
 console = Console()
 
 class ReporterAgent:
     """Threat intelligence reporting agent"""
     
     def __init__(self, template_path=None):
-        self.template = template_path or '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/templates/report.html'
+        self.template = str(template_path or (settings.TEMPLATE_DIR / 'report.html'))
     
     def generate_console_report(self, threats):
         """Generate console summary output"""
@@ -77,7 +79,8 @@ class ReporterAgent:
                 html_content = html_content.replace(f"{{{{{key}}}}}", str(value))
             
             # Write output file
-            output_path = '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs/report.html'
+            settings.ensure_dirs()
+            output_path = str(settings.OUTPUT_DIR / 'report.html')
             with open(output_path, 'w') as f:
                 f.write(html_content)
             
@@ -119,7 +122,8 @@ class ReporterAgent:
         markdown = '\n'.join(md_lines)
         
         # Write markdown file
-        output_path = '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs/report.md'
+        settings.ensure_dirs()
+        output_path = str(settings.OUTPUT_DIR / 'report.md')
         with open(output_path, 'w') as f:
             f.write(markdown)
         

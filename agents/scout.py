@@ -29,11 +29,6 @@ class ScoutAgent:
                 'url': 'https://www.cisa.gov/know-your-attacker',
                 'enabled': False  # Requires authentication
             },
-            'malwarebazaar': {
-                'name': 'MalwareBazaar',
-                'url': 'https://firewall-mon.surge.sh/feed/urlhaus',
-                'enabled': False
-            }
         }
     
     def fetch_nvd_threats(self, cve_ids=None, limit=10):

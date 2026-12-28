@@ -1,0 +1,62 @@
+"""
+Central settings for the Patch Watch platform.
+
+Every path and secret comes from here, so the code runs the same on any
+machine or in Docker. Values can be overridden with environment variables
+or a local .env file (see .env.example).
+"""
+
+import os
+from pathlib import Path
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+except ImportError:  # python-dotenv is optional
+    pass
+
+BASE_DIR = Path(__file__).resolve().parent
+
+
+def _path(env_name: str, default: Path) -> Path:
+    value = os.getenv(env_name)
+    return Path(value).expanduser().resolve() if value else default
+
+
+DATA_DIR = _path("PW_DATA_DIR", BASE_DIR / "data")
+OUTPUT_DIR = _path("PW_OUTPUT_DIR", BASE_DIR / "outputs")
+TEMPLATE_DIR = BASE_DIR / "templates"
+AGENTS_DIR = BASE_DIR / "agents"
+
+DB_PATH = _path("PW_DB_PATH", DATA_DIR / "threats.db")
+ORG_PROFILE_PATH = _path("PW_ORG_PROFILE", DATA_DIR / "org_profile.json")
+ALERT_STATE_PATH = DATA_DIR / "alert_state.json"
+DEMO_SNAPSHOT_PATH = DATA_DIR / "demo" / "threats_snapshot.json"
+
+# Threat feeds
+NVD_API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+NVD_API_KEY = os.getenv("NVD_API_KEY", "")
+HTTP_TIMEOUT = int(os.getenv("PW_HTTP_TIMEOUT", "30"))
+
+# AI analyst (local Ollama by default)
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1:8b")
+
+# Email alerts (off unless SMTP settings are present)
+ALERT_EMAIL_TO = os.getenv("ALERT_EMAIL_TO", "")
+SMTP_HOST = os.getenv("SMTP_HOST", "")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USER)
+
+# Data retention
+RETENTION_DAYS = int(os.getenv("PW_RETENTION_DAYS", "90"))
+MAX_THREATS = int(os.getenv("PW_MAX_THREATS", "5000"))
+
+
+def ensure_dirs() -> None:
+    """Create the data and output folders if they don't exist."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

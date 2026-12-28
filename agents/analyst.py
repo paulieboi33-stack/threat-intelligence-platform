@@ -17,11 +17,13 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 
 console = Console()
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL = "qwen2.5:32b"
-FALLBACK_MODEL = "llama3.1:8b"  # Fast fallback, always loaded
+import settings
 
-DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'data', 'threats.db')
+OLLAMA_URL = f"{settings.OLLAMA_URL}/api/generate"
+MODEL = settings.OLLAMA_MODEL
+FALLBACK_MODEL = "llama3.1:8b"  # Fast fallback
+
+DB_PATH = str(settings.DB_PATH)
 
 
 class AnalystAgent:
@@ -34,7 +36,7 @@ class AnalystAgent:
     def _check_ollama(self):
         """Check if Ollama is running"""
         try:
-            r = requests.get("http://localhost:11434/api/tags", timeout=3)
+            r = requests.get(f"{settings.OLLAMA_URL}/api/tags", timeout=3)
             if r.status_code == 200:
                 models = [m['name'] for m in r.json().get('models', [])]
                 # Use fast reliable model by default; 32b needs manual override
@@ -192,14 +194,12 @@ Respond with valid JSON only, no other text."""
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
 
-        # Add ai_summary column if it doesn't exist
-        try:
-            cursor.execute("ALTER TABLE threats ADD COLUMN ai_summary TEXT")
-            cursor.execute("ALTER TABLE threats ADD COLUMN priority TEXT")
-            cursor.execute("ALTER TABLE threats ADD COLUMN threat_actor_interest TEXT")
-            cursor.execute("ALTER TABLE threats ADD COLUMN ai_full_analysis TEXT")
-        except sqlite3.OperationalError:
-            pass  # Columns already exist
+        # Add each missing column on its own. (Adding them in one try block
+        # meant that once ai_summary existed, the other three were never made.)
+        existing = {row[1] for row in cursor.execute("PRAGMA table_info(threats)")}
+        for col in ("ai_summary", "priority", "threat_actor_interest", "ai_full_analysis"):
+            if col not in existing:
+                cursor.execute(f"ALTER TABLE threats ADD COLUMN {col} TEXT")
 
         updated = 0
         for threat in threats:

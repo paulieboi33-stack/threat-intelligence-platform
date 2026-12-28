@@ -10,6 +10,10 @@ import plotly.express as px
 import plotly.graph_objects as go
 from rich.console import Console
 
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import settings
+
 console = Console()
 
 def create_threat_heatmap(threats):
@@ -70,7 +74,7 @@ def create_threat_heatmap(threats):
     )
     
     # Save to HTML
-    output_file = '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs/heatmap.html'
+    output_file = str(settings.OUTPUT_DIR / 'heatmap.html')
     fig.write_html(output_file)
     
     console.print(f"[green]✓ Heatmap saved to {output_file}[/green]")
@@ -102,7 +106,7 @@ def create_severity_distribution(threats):
     )
     
     # Save
-    output_file = '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs/severity_pie.html'
+    output_file = str(settings.OUTPUT_DIR / 'severity_pie.html')
     fig.write_html(output_file)
     
     console.print(f"[green]✓ Severity pie chart saved to {output_file}[/green]")
@@ -133,7 +137,7 @@ def create_trend_chart(threats):
     )
     
     # Save
-    output_file = '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs/trend_chart.html'
+    output_file = str(settings.OUTPUT_DIR / 'trend_chart.html')
     fig.write_html(output_file)
     
     console.print(f"[green]✓ Trend chart saved to {output_file}[/green]")
@@ -169,7 +173,7 @@ def create_top_vendors_chart(threats):
     )
     
     # Save
-    output_file = '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs/vendor_chart.html'
+    output_file = str(settings.OUTPUT_DIR / 'vendor_chart.html')
     fig.write_html(output_file)
     
     console.print(f"[green]✓ Vendor chart saved to {output_file}[/green]")

@@ -1,213 +1,250 @@
 #!/usr/bin/env python3
 """
-Comprehensive Test Suite - Threat Intelligence Platform
-=======================
-Tests all agents, API integration, and report generation
+Patch Watch test suite
+======================
+Runs offline: every HTTP call is mocked, and each test uses a temporary
+database and output folder, so the repo's own data is never touched.
+
+Run:  python3 -m unittest discover -s tests -v
+  or: python3 tests/test_suite.py
 """
 
-import sys
+import json
 import os
+import sqlite3
+import sys
+import tempfile
 import unittest
-from datetime import datetime
-from rich.console import Console
-from rich.table import Table
+from pathlib import Path
+from unittest import mock
 
-console = Console()
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "agents"))
 
-# Add path
-sys.path.insert(0, '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/agents')
+import settings  # noqa: E402
+import analyst  # noqa: E402
+import alerter  # noqa: E402
+import mitre_mapper  # noqa: E402
+from api_integration import ThreatAPI  # noqa: E402
+from mitre_mapper import MitreMapper  # noqa: E402
+from reporter import ReporterAgent  # noqa: E402
+from scout import ScoutAgent  # noqa: E402
+from watchdog import WatchdogAgent  # noqa: E402
+from data.persistence import ThreatDatabase  # noqa: E402
 
-from scout import ScoutAgent, load_sample_threats
-from watchdog import WatchdogAgent
-from reporter import ReporterAgent
-from api_integration import ThreatAPI
+
+def fake_response(status=200, payload=None):
+    resp = mock.Mock()
+    resp.status_code = status
+    resp.json.return_value = payload or {}
+    resp.text = json.dumps(payload or {})
+    return resp
 
 
-class TestScoutAgent(unittest.TestCase):
-    """Test Scout Agent functionality"""
-    
+NVD_PAYLOAD = {
+    "vulnerabilities": [
+        {"cve": {
+            "id": "CVE-2026-0001",
+            "published": "2026-05-01T00:00:00",
+            "lastModified": "2026-05-02T00:00:00",
+            "descriptions": [{"lang": "en", "value": "SQL injection in the WordPress plugin login form."}],
+            "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 9.8}}]},
+        }},
+        {"cve": {
+            "id": "CVE-2026-0002",
+            "descriptions": [{"lang": "en", "value": "Minor information leak."}],
+            "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 3.1}}]},
+        }},
+    ]
+}
+
+KEV_PAYLOAD = {
+    "vulnerabilities": [
+        {"cveID": "CVE-2020-1111", "vulnerabilityName": "Old one", "dateAdded": "2021-01-01"},
+        {"cveID": "CVE-2026-2222", "vulnerabilityName": "New one", "dateAdded": "2026-05-10"},
+    ]
+}
+
+
+class TempDirTestCase(unittest.TestCase):
+    """Points every path in settings at a throwaway folder."""
+
     def setUp(self):
-        self.scout = ScoutAgent()
-    
-    def test_load_sample_threats(self):
-        """Test sample threat loading"""
-        threats = load_sample_threats()
-        self.assertGreater(len(threats), 0)
-        self.assertIsInstance(threats, list)
-    
-    def test_threat_severity_calculation(self):
-        """Test severity calculation from CVSS score"""
-        threat = {
-            'cvss_score': 9.5,
-            'title': 'Test CVE',
-            'description': 'Test description',
-            'vendor': 'Test',
-            'product': 'Test Product'
-        }
-        
-        severity = self.scout._calculate_severity(threat['cvss_score'])
-        self.assertEqual(severity, 'Critical')
-    
-    def test_threat_with_low_cvss(self):
-        """Test low CVSS score severity"""
-        threat = {
-            'cvss_score': 3.5,
-            'title': 'Test CVE',
-            'description': 'Test description',
-            'vendor': 'Test',
-            'product': 'Test Product'
-        }
-        
-        severity = self.scout._calculate_severity(threat['cvss_score'])
-        self.assertEqual(severity, 'Low')
+        self.tmp = tempfile.TemporaryDirectory()
+        tmp = Path(self.tmp.name)
+        self.db_path = tmp / "threats.db"
+        patches = [
+            mock.patch.object(settings, "DB_PATH", self.db_path),
+            mock.patch.object(settings, "OUTPUT_DIR", tmp / "outputs"),
+            mock.patch.object(settings, "DATA_DIR", tmp),
+            mock.patch.object(settings, "ALERT_STATE_PATH", tmp / "alert_state.json"),
+            mock.patch.object(analyst, "DB_PATH", str(self.db_path)),
+            mock.patch.object(mitre_mapper, "DB_PATH", str(self.db_path)),
+            mock.patch.object(alerter, "DB_PATH", str(self.db_path)),
+            mock.patch.object(alerter, "ALERT_STATE_PATH", str(tmp / "alert_state.json")),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(self.tmp.cleanup)
 
 
-class TestWatchdogAgent(unittest.TestCase):
-    """Test Watchdog Agent functionality"""
-    
-    def setUp(self):
-        self.watchdog = WatchdogAgent()
-    
-    def test_org_profile_loading(self):
-        """Test organization profile loading"""
-        profile = self.watchdog.org_profile
-        self.assertIn('org_name', profile)
-        self.assertIn('tech_stack', profile)
-    
-    def test_threat_relevance_assessment(self):
-        """Test threat relevance assessment"""
-        threat = {
-            'cve_id': 'CVE-2024-1001',
-            'severity': 'Critical',
-            'cvss_score': 9.8,
-            'title': 'Windows SMB Remote Code Execution',
-            'description': 'Windows Server SMB protocol vulnerability',
-            'product': 'Windows Server'
-        }
-        
-        assessment = self.watchdog.assess_threat_relevance(threat)
-        self.assertIn('is_relevant', assessment)
-        self.assertIn('relevant_products', assessment)
+class TestSettings(unittest.TestCase):
+    def test_default_paths_live_inside_the_repo(self):
+        self.assertEqual(settings.BASE_DIR, REPO)
+        self.assertEqual(settings.TEMPLATE_DIR, REPO / "templates")
 
+    def test_no_machine_specific_paths_left_in_code(self):
+        offenders = []
+        marker = "/" + "Users" + "/"
+        for path in REPO.rglob("*.py"):
+            if marker in path.read_text(errors="ignore"):
+                offenders.append(str(path.relative_to(REPO)))
+        self.assertEqual(offenders, [])
 
-class TestReporterAgent(unittest.TestCase):
-    """Test Reporter Agent functionality"""
-    
-    def setUp(self):
-        self.reporter = ReporterAgent()
-    
-    def test_console_report_generation(self):
-        """Test console report generation"""
-        threats = load_sample_threats()
-        if threats:
-            self.reporter.generate_console_report(threats)
-    
-    def test_html_report_generation(self):
-        """Test HTML report generation"""
-        threats = load_sample_threats()
-        if threats:
-            path = self.reporter.generate_html_report(threats)
-            self.assertTrue(path.startswith('/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs/'))
-    
-    def test_markdown_report_generation(self):
-        """Test markdown report generation"""
-        threats = load_sample_threats()
-        if threats:
-            path = self.reporter.generate_markdown_report(threats)
-            self.assertTrue(path.endswith('.md'))
+    def test_demo_snapshot_has_only_real_cve_ids(self):
+        data = json.loads(settings.DEMO_SNAPSHOT_PATH.read_text())
+        self.assertGreater(len(data["threats"]), 500)
+        for t in data["threats"]:
+            self.assertRegex(t["cve_id"], r"^CVE-\d{4}-\d{4,}$")
 
 
 class TestThreatAPI(unittest.TestCase):
-    """Test Threat API integration"""
-    
-    def setUp(self):
-        self.api = ThreatAPI()
-    
-    def test_severity_calculation(self):
-        """Test severity calculation"""
-        self.assertEqual(self.api._calculate_severity(9.0), 'Critical')
-        self.assertEqual(self.api._calculate_severity(7.5), 'High')
-        self.assertEqual(self.api._calculate_severity(5.0), 'Medium')
-        self.assertEqual(self.api._calculate_severity(3.5), 'Low')
-    
-    def test_fetch_sample_threats(self):
-        """Test fetching sample threats"""
-        # This tests the logic, not live API (which may fail)
-        threats = self.api.fetch_nvd_threats(limit=0)  # limit=0 returns sample data
-        
-        if threats:
-            self.assertGreater(len(threats), 0)
-            for threat in threats:
-                self.assertIn('cve_id', threat)
-                self.assertIn('severity', threat)
+    def test_nvd_parsing(self):
+        with mock.patch("api_integration.requests.get", return_value=fake_response(200, NVD_PAYLOAD)):
+            threats = ThreatAPI().fetch_nvd_threats(limit=10)
+        self.assertEqual([t["cve_id"] for t in threats], ["CVE-2026-0001", "CVE-2026-0002"])
+        self.assertEqual(threats[0]["severity"], "Critical")
+        self.assertEqual(threats[0]["source"], "NVD")
+        self.assertEqual(threats[1]["severity"], "Low")
+
+    def test_nvd_failure_returns_empty_list(self):
+        with mock.patch("api_integration.requests.get", side_effect=ConnectionError("offline")):
+            self.assertEqual(ThreatAPI().fetch_nvd_threats(), [])
+
+    def test_nvd_http_error_returns_empty_list(self):
+        with mock.patch("api_integration.requests.get", return_value=fake_response(503)):
+            self.assertEqual(ThreatAPI().fetch_nvd_threats(), [])
+
+    def test_kev_newest_first_and_marked_exploited(self):
+        with mock.patch("api_integration.requests.get", return_value=fake_response(200, KEV_PAYLOAD)):
+            threats = ThreatAPI().fetch_cisa_kev(limit=1)
+        self.assertEqual(len(threats), 1)
+        self.assertEqual(threats[0]["cve_id"], "CVE-2026-2222")
+        self.assertTrue(threats[0]["exploit_available"])
+        self.assertEqual(threats[0]["source"], "CISA KEV")
+
+    def test_severity_bands(self):
+        api = ThreatAPI()
+        self.assertEqual(api._calculate_severity(9.0), "Critical")
+        self.assertEqual(api._calculate_severity(7.0), "High")
+        self.assertEqual(api._calculate_severity(4.0), "Medium")
+        self.assertEqual(api._calculate_severity(3.9), "Low")
+        self.assertEqual(ScoutAgent()._calculate_severity(9.5), "Critical")
 
 
-class TestCompletePipeline(unittest.TestCase):
-    """Test complete pipeline integration"""
-    
-    def setUp(self):
-        self.api = ThreatAPI()
-        self.scout = ScoutAgent()
-        self.reporter = ReporterAgent()
-        self.watchdog = WatchdogAgent()
-    
-    def test_pipeline_integration(self):
-        """Test that all agents work together"""
-        # Load threats
-        threats = load_sample_threats()
-        
-        if not threats:
-            self.fail("No threats available for testing")
-        
-        # Test that threats have all required fields
-        for threat in threats:
-            self.assertIn('id', threat)
-            self.assertIn('cve_id', threat)
-            self.assertIn('severity', threat)
-            self.assertIn('cvss_score', threat)
-            self.assertIn('exploit_available', threat)
-    
-    def test_report_generation_with_threats(self):
-        """Test complete report generation"""
-        threats = load_sample_threats()
-        
-        if not threats:
-            self.fail("No threats available")
-        
-        # Generate all report types
-        self.reporter.generate_console_report(threats)
-        self.reporter.generate_html_report(threats)
-        self.reporter.generate_markdown_report(threats)
+class TestDatabase(TempDirTestCase):
+    def test_fresh_database_has_enrichment_columns(self):
+        ThreatDatabase(self.db_path)
+        cols = {r[1] for r in sqlite3.connect(self.db_path).execute("PRAGMA table_info(threats)")}
+        for col in ("priority", "ai_full_analysis", "mitre_techniques"):
+            self.assertIn(col, cols)
+
+    def test_resaving_a_cve_keeps_its_enrichment(self):
+        db = ThreatDatabase(self.db_path)
+        db.save_threat({"cve_id": "CVE-2026-0001", "title": "t", "severity": "High",
+                        "cvss_score": 8.0, "ai_summary": "Real summary"})
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("UPDATE threats SET mitre_techniques = 'T1190' WHERE cve_id = 'CVE-2026-0001'")
+        conn.commit()
+
+        # A later collection run sees the same CVE again, without a summary
+        db.save_threat({"cve_id": "CVE-2026-0001", "title": "t2", "severity": "Critical", "cvss_score": 9.1})
+        row = conn.execute("SELECT title, ai_summary, mitre_techniques, cvss_score FROM threats").fetchone()
+        self.assertEqual(row, ("t2", "Real summary", "T1190", 9.1))
+
+    def test_old_database_gets_missing_columns(self):
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("CREATE TABLE threats (id INTEGER PRIMARY KEY, source TEXT NOT NULL, "
+                     "cve_id TEXT UNIQUE NOT NULL, title TEXT, description TEXT, cvss_score REAL, "
+                     "severity TEXT, exploit_available INTEGER, published_date TEXT, modified_date TEXT, "
+                     "ai_summary TEXT, tactic TEXT, collected_at TEXT, processed INTEGER)")
+        conn.commit()
+        ThreatDatabase(self.db_path)
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(threats)")}
+        self.assertIn("priority", cols)
 
 
-def run_tests():
-    """Run all tests and display results"""
-    print("\n" + "="*60)
-    print("🧪 RUNNING TEST SUITE - Threat Intelligence Platform")
-    print("="*60 + "\n")
-    
-    # Create test suite
-    suite = unittest.TestLoader().loadTestsFromModule(sys.modules[__name__])
-    
-    # Run tests
-    runner = unittest.TextTestRunner(verbosity=2)
-    result = runner.run(suite)
-    
-    # Display summary
-    print("\n" + "="*60)
-    print("📊 TEST RESULTS SUMMARY")
-    print("="*60)
-    print(f"Tests run: {result.testsRun}")
-    print(f"Failures: {len(result.failures)}")
-    print(f"Errors: {len(result.errors)}")
-    
-    if result.wasSuccessful():
-        print("\n✅ ALL TESTS PASSED!")
-    else:
-        print("\n❌ Some tests failed. See output above.")
-    
-    return result
+class TestAnalyst(TempDirTestCase):
+    def test_saves_priority_on_a_fresh_database(self):
+        ThreatDatabase(self.db_path).save_threat({"cve_id": "CVE-2026-0001", "title": "t"})
+        with mock.patch("analyst.requests.get", side_effect=ConnectionError):
+            agent = analyst.AnalystAgent()
+        self.assertFalse(agent.available)
+        agent.save_analysis_to_db([{
+            "cve_id": "CVE-2026-0001", "ai_summary": "s", "priority": "Patch Immediately",
+            "threat_actor_interest": "High", "ai_analysis": {"plain_english": "s"},
+        }])
+        row = sqlite3.connect(self.db_path).execute("SELECT priority FROM threats").fetchone()
+        self.assertEqual(row[0], "Patch Immediately")
+
+
+class TestMitreMapper(unittest.TestCase):
+    def test_sql_injection_maps_to_exploit_public_facing_app(self):
+        threat = {"cve_id": "CVE-2026-0001", "title": "SQL injection",
+                  "description": "SQL injection in a web application login form"}
+        ids = [m["technique_id"] for m in MitreMapper().map_threat(threat)]
+        self.assertIn("T1190", ids)
+
+
+class TestWatchdog(unittest.TestCase):
+    def test_missing_profile_falls_back_to_demo(self):
+        dog = WatchdogAgent(org_profile_path="/nonexistent/profile.json")
+        self.assertEqual(dog.org_profile["org_name"], "DemoCorp")
+
+    def test_matches_tech_stack(self):
+        dog = WatchdogAgent(org_profile_path="/nonexistent/profile.json")
+        hit = dog.assess_threat_relevance({"title": "WordPress plugin flaw", "description": ""})
+        miss = dog.assess_threat_relevance({"title": "Cisco router flaw", "description": "IOS XE"})
+        self.assertTrue(hit["is_relevant"])
+        self.assertIn("WordPress", hit["relevant_products"])
+        self.assertFalse(miss["is_relevant"])
+
+
+class TestReporter(TempDirTestCase):
+    def test_reports_written_to_output_dir(self):
+        threats = [{"cve_id": "CVE-2026-0001", "title": "t", "description": "d",
+                    "severity": "Critical", "cvss_score": 9.8, "exploit_available": True}]
+        rep = ReporterAgent()
+        html = rep.generate_html_report(threats)
+        md = rep.generate_markdown_report(threats)
+        self.assertTrue(Path(html).is_file())
+        self.assertTrue(Path(md).is_file())
+        self.assertTrue(html.startswith(str(settings.OUTPUT_DIR)))
+
+
+class TestAlerter(TempDirTestCase):
+    def test_email_off_without_smtp_settings(self):
+        with mock.patch.object(settings, "SMTP_HOST", ""), mock.patch("alerter.smtplib.SMTP") as smtp:
+            sent = alerter.send_alert_email([{"cve_id": "CVE-2026-0001", "cvss_score": 9.8, "title": "t"}])
+        self.assertFalse(sent)
+        smtp.assert_not_called()
+
+
+class TestPipelineDemo(TempDirTestCase):
+    def test_demo_run_end_to_end_offline(self):
+        import main
+        with mock.patch("api_integration.requests.get", side_effect=AssertionError("no network in demo")):
+            pipeline = main.ThreatIntelPipeline(use_ai=False, db_path=self.db_path)
+            threats = pipeline.run_pipeline(demo=True)
+        conn = sqlite3.connect(self.db_path)
+        total = conn.execute("SELECT COUNT(*) FROM threats").fetchone()[0]
+        mapped = conn.execute("SELECT COUNT(*) FROM threats WHERE mitre_techniques NOT IN ('', '[]')").fetchone()[0]
+        self.assertEqual(total, len(threats))
+        self.assertGreater(mapped, 0)
+        self.assertTrue((settings.OUTPUT_DIR / "report.html").is_file())
 
 
 if __name__ == "__main__":
-    run_tests()
+    unittest.main(verbosity=2)

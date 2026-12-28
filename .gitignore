@@ -1,10 +1,20 @@
+# Local data and generated files
 data/threats.db
+data/threats.json
+data/alert_state.json
 logs/
 outputs/*.html
 outputs/*.csv
 outputs/*.json
+outputs/*.md
+
+# Python
 __pycache__/
 *.pyc
+.venv/
+venv/
+
+# Secrets
 .env
 API_KEYS.md
 *.log

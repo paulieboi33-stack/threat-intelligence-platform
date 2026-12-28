@@ -12,13 +12,20 @@ from pathlib import Path
 from rich.console import Console
 from rich.progress import Progress
 
+import settings
+
 console = Console()
+
+ENRICHMENT_COLUMNS = [
+    'priority', 'threat_actor_interest', 'ai_full_analysis',
+    'mitre_tactics', 'mitre_techniques', 'mitre_mappings',
+]
 
 class ThreatDatabase:
     """SQLite database for threat intelligence storage"""
     
     def __init__(self, db_path=None):
-        self.db_path = db_path or '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/data/threats.db'
+        self.db_path = str(db_path or settings.DB_PATH)
         self.db_dir = Path(self.db_path).parent
         self.db_dir.mkdir(parents=True, exist_ok=True)
         self._create_database()
@@ -49,6 +56,12 @@ class ThreatDatabase:
                 processed INTEGER DEFAULT 0
             )
         ''')
+        # Columns added by the Analyst and MITRE agents. Each one is added on
+        # its own, so an older database gets whatever it is missing.
+        existing = {row[1] for row in cursor.execute("PRAGMA table_info(threats)")}
+        for col in ENRICHMENT_COLUMNS:
+            if col not in existing:
+                cursor.execute(f"ALTER TABLE threats ADD COLUMN {col} TEXT")
         
         # Processing log
         cursor.execute('''
@@ -94,11 +107,22 @@ class ThreatDatabase:
             cursor = conn.cursor()
             
             cursor.execute('''
-                INSERT OR REPLACE INTO threats 
-                (source, cve_id, title, description, cvss_score, severity, 
-                 exploit_available, published_date, modified_date, ai_summary, 
+                INSERT INTO threats
+                (source, cve_id, title, description, cvss_score, severity,
+                 exploit_available, published_date, modified_date, ai_summary,
                  tactic, collected_at, processed)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(cve_id) DO UPDATE SET
+                    source = excluded.source,
+                    title = excluded.title,
+                    description = excluded.description,
+                    cvss_score = excluded.cvss_score,
+                    severity = excluded.severity,
+                    exploit_available = MAX(threats.exploit_available, excluded.exploit_available),
+                    published_date = COALESCE(excluded.published_date, threats.published_date),
+                    modified_date = COALESCE(excluded.modified_date, threats.modified_date),
+                    ai_summary = COALESCE(excluded.ai_summary, threats.ai_summary),
+                    tactic = COALESCE(excluded.tactic, threats.tactic)
             ''', (
                 threat.get('source', 'unknown'),
                 threat.get('cve_id'),
@@ -107,8 +131,8 @@ class ThreatDatabase:
                 threat.get('cvss_score', 0),
                 threat.get('severity'),
                 1 if threat.get('exploit_available') else 0,
-                threat.get('published_date'),
-                threat.get('modified_date'),
+                threat.get('published_date') or threat.get('published'),
+                threat.get('modified_date') or threat.get('modified'),
                 threat.get('ai_summary'),
                 threat.get('tactic'),
                 datetime.now().isoformat(),
@@ -321,7 +345,7 @@ class ThreatDatabase:
         threats = self.get_all_threats()
         
         if not output_file:
-            output_file = '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs/threats_export.json'
+            output_file = str(settings.OUTPUT_DIR / 'threats_export.json')
         
         try:
             with open(output_file, 'w') as f:
@@ -339,7 +363,7 @@ class ThreatJSONStorage:
     """Simple JSON file-based storage for quick reference"""
     
     def __init__(self, storage_path=None):
-        self.storage_path = storage_path or '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/data/threats.json'
+        self.storage_path = str(storage_path or (settings.DATA_DIR / 'threats.json'))
         self.storage_dir = Path(self.storage_path).parent
         self.storage_dir.mkdir(parents=True, exist_ok=True)
     
@@ -384,7 +408,7 @@ class ThreatJSONStorage:
         threats = self.load_threats()
         
         if not output_file:
-            output_file = '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs/threats.csv'
+            output_file = str(settings.OUTPUT_DIR / 'threats.csv')
         
         try:
             # Simple CSV export

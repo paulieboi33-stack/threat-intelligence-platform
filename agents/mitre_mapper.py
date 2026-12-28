@@ -16,7 +16,9 @@ from rich.table import Table
 
 console = Console()
 
-DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'data', 'threats.db')
+import settings
+
+DB_PATH = str(settings.DB_PATH)
 
 # ─── MITRE ATT&CK Mapping Rules ───────────────────────────────────────────────
 # Maps keywords in CVE descriptions to ATT&CK Tactics + Techniques

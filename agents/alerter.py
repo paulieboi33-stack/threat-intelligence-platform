@@ -2,12 +2,14 @@
 """
 Alerter Agent - Email Notifications for Critical Threats
 =========================================================
-Sends Gmail alerts when Critical CVEs are detected.
-Uses the gog CLI (already configured for leonaeger2026@gmail.com).
+Emails an alert when new Critical CVEs are detected.
+Uses plain SMTP settings from the environment (see .env.example).
+Alerts are skipped, not failed, when SMTP isn't configured.
 """
 
-import subprocess
+import smtplib
 import sqlite3
+from email.message import EmailMessage
 import json
 import os
 from datetime import datetime, timedelta
@@ -15,9 +17,10 @@ from rich.console import Console
 
 console = Console()
 
-DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'data', 'threats.db')
-ALERT_STATE_PATH = os.path.join(os.path.dirname(__file__), '..', 'data', 'alert_state.json')
-ALERT_EMAIL = "paulnaeger@protonmail.com"
+import settings
+
+DB_PATH = str(settings.DB_PATH)
+ALERT_STATE_PATH = str(settings.ALERT_STATE_PATH)
 
 
 def load_alert_state():
@@ -130,7 +133,7 @@ def build_email_body(threats):
 </div>
 
 <p style="color:#555; font-size:0.8em; margin-top:20px; text-align:center;">
-    Threat Intelligence Platform · <a href="https://github.com/paulieboi33-stack/threat-intelligence-platform" style="color:#58a6ff;">GitHub</a> · Powered by NVD + CISA KEV + llama3.1:8b
+    Threat Intelligence Platform · Powered by NVD + CISA KEV
 </p>
 
 </div>
@@ -139,9 +142,16 @@ def build_email_body(threats):
 """
 
 
+def email_configured() -> bool:
+    return bool(settings.SMTP_HOST and settings.ALERT_EMAIL_TO and settings.SMTP_FROM)
+
+
 def send_alert_email(threats):
-    """Send alert email via gog CLI"""
+    """Send the alert email over SMTP. Returns True when it was sent."""
     if not threats:
+        return False
+    if not email_configured():
+        console.print("[yellow]⚠️  Email alerts are off: set SMTP_HOST, SMTP_FROM and ALERT_EMAIL_TO to turn them on[/yellow]")
         return False
 
     count = len(threats)
@@ -149,40 +159,30 @@ def send_alert_email(threats):
     if count > 5:
         cve_list += f" (+{count-5} more)"
 
-    subject = f"🚨 [{count} Critical CVE{'s' if count > 1 else ''}] Threat Alert — {cve_list}"
-    body = build_email_body(threats)
-
-    # Build plain text fallback
-    plain_body = f"CRITICAL THREAT ALERT — {count} new Critical CVE(s) detected\n\n"
+    plain_body = f"CRITICAL THREAT ALERT: {count} new Critical CVE(s) detected\n\n"
     for t in threats[:10]:
-        plain_body += f"• {t['cve_id']} (CVSS {t['cvss_score']}): {(t.get('title') or '')[:60]}\n"
+        plain_body += f"- {t['cve_id']} (CVSS {t['cvss_score']}): {(t.get('title') or '')[:60]}\n"
         if t.get('ai_summary'):
-            plain_body += f"  → {t['ai_summary'][:120]}\n"
+            plain_body += f"  {t['ai_summary'][:120]}\n"
         plain_body += "\n"
-    plain_body += "View full platform: https://github.com/paulieboi33-stack/threat-intelligence-platform"
+
+    msg = EmailMessage()
+    msg["Subject"] = f"[{count} Critical CVE{'s' if count > 1 else ''}] Threat Alert: {cve_list}"
+    msg["From"] = settings.SMTP_FROM
+    msg["To"] = settings.ALERT_EMAIL_TO
+    msg.set_content(plain_body)
+    msg.add_alternative(build_email_body(threats), subtype="html")
 
     try:
-        result = subprocess.run(
-            ["gog", "gmail", "send",
-             "--to", ALERT_EMAIL,
-             "--subject", subject,
-             "--body", plain_body,
-             "--body-html", body],
-            capture_output=True, text=True, timeout=60
-        )
-
-        if result.returncode == 0:
-            console.print(f"[green]✅ Alert email sent to {ALERT_EMAIL}[/green]")
-            return True
-        else:
-            console.print(f"[red]✗ Email failed: {result.stderr[:150]}[/red]")
-            return False
-
-    except subprocess.TimeoutExpired:
-        console.print("[red]✗ Email timed out — gog may need re-auth[/red]")
-        return False
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=30) as smtp:
+            smtp.starttls()
+            if settings.SMTP_USER:
+                smtp.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            smtp.send_message(msg)
+        console.print(f"[green]✅ Alert email sent to {settings.ALERT_EMAIL_TO}[/green]")
+        return True
     except Exception as e:
-        console.print(f"[red]✗ Email error: {str(e)}[/red]")
+        console.print(f"[red]✗ Email error: {str(e)[:150]}[/red]")
         return False
 
 

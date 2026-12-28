@@ -1,215 +1,108 @@
-# 🛡️ Multi-Agent Threat Intelligence Platform
+# Patch Watch
 
-[![Python](https://img.shields.io/badge/Python-3.9+-blue?style=flat-square&logo=python)](https://python.org)
-[![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-red?style=flat-square&logo=streamlit)](https://streamlit.io)
+[![Python](https://img.shields.io/badge/Python-3.10+-blue?style=flat-square&logo=python)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
-[![CVEs Tracked](https://img.shields.io/badge/Live%20Data-NVD%20%2B%20CISA%20KEV-orange?style=flat-square)](https://nvd.nist.gov)
-[![Tests](https://img.shields.io/badge/Tests-12%20Passing-brightgreen?style=flat-square)]()
+[![Data](https://img.shields.io/badge/Live%20Data-NVD%20%2B%20CISA%20KEV-orange?style=flat-square)](https://nvd.nist.gov)
 
-> **AI & Machine Learning Portfolio Project — Lone Star College**
-> A production-grade cybersecurity threat intelligence platform powered by multiple specialized AI agents.
+**Patch Watch tells a small business which new vulnerabilities affect the software it actually runs, and what to patch first.**
 
----
+A team of AI agents pulls new CVEs from the National Vulnerability Database and CISA's Known Exploited Vulnerabilities catalog, matches them against your tech stack, explains each one in plain English with a local LLM, maps it to MITRE ATT&CK, and emails you when something critical lands.
 
-## 🎯 What This Does
-
-This platform automatically monitors, collects, analyzes, and reports on real-world cybersecurity threats — 24/7 — using a team of coordinated AI agents. It pulls live data from government threat feeds and the National Vulnerability Database, then generates actionable reports.
-
-**Real data. Real threats. Right now.**
+> Status: in active development. Built by Paul Naeger, AI & Machine Learning AAS program, Lone Star College. It grew out of my multi-agent threat intelligence class project (see `docs/`).
 
 ---
 
-## 🤖 The Agent Team
+## The agents
 
-| Agent | Role | Data Sources |
-|-------|------|-------------|
-| **🔍 Scout** | Collects threats from live APIs | NVD CVE API v2.0, CISA KEV |
-| **🧠 Analyst** | Enriches threats with AI scoring | CVSS metrics, exploit analysis |
-| **🐕 Watchdog** | Filters threats by relevance | Org tech stack profile |
-| **📊 Reporter** | Generates multi-format reports | HTML, JSON, CSV, Markdown |
+| Agent | File | What it does |
+|-------|------|--------------|
+| Scout | `agents/api_integration.py` | Pulls the last 30 days of CVEs from NVD (API 2.0) and the newest CISA KEV entries |
+| Analyst | `agents/analyst.py` | Writes a plain-English summary, attack scenario, fix and priority for each CVE with a local LLM (Ollama) |
+| MITRE Mapper | `agents/mitre_mapper.py` | Maps each CVE to ATT&CK tactics and techniques |
+| Watchdog | `agents/watchdog.py` | Flags CVEs that touch your tech stack (`data/org_profile.json`) |
+| Reporter | `agents/reporter.py` | Writes HTML and Markdown reports to `outputs/` |
+| Alerter | `agents/alerter.py` | Emails new Critical CVEs over SMTP |
 
----
-
-## 📡 Live Data Sources
-
-- **[NVD (National Vulnerability Database)](https://nvd.nist.gov/developers/vulnerabilities)** — NIST's official CVE feed, updated daily. Pulls the last 30 days of new vulnerabilities with CVSS scores.
-- **[CISA Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)** — 1,500+ CVEs the U.S. government has confirmed are actively being exploited in the wild right now.
+`main.py` runs them in order and keeps everything in a SQLite database (`data/threats.db`).
 
 ---
 
-## 🖥️ Dashboard
-
-Real-time Streamlit dashboard showing:
-- Live threat counts by severity (Critical / High / Medium / Low)
-- Recent threat feed with CVE IDs and scores
-- Threat source breakdown
-- Multi-agent health status
-- Generated report library
-
-![Dashboard](outputs/report.md)
-
----
-
-## 🚀 Quick Start
-
-### Requirements
-- Python 3.9+
-- pip
-
-### Install
+## Quick start
 
 ```bash
 git clone https://github.com/paulieboi33-stack/threat-intelligence-platform.git
 cd threat-intelligence-platform
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+cp .env.example .env        # optional: NVD key, Ollama, SMTP
+
+python3 main.py --demo      # offline run from the bundled snapshot of real CVEs
+python3 main.py             # live run against NVD and CISA KEV
+python3 -m streamlit run scripts/app.py   # dashboard at http://localhost:8501
+python3 api.py                            # REST API at http://localhost:5001
 ```
 
-### Run the Platform
+The AI step uses [Ollama](https://ollama.com) if it is running (`ollama pull llama3.1:8b`). Without it, the pipeline still runs and skips the summaries. Use `--no-ai` to skip it on purpose.
+
+### Docker
 
 ```bash
-# Full pipeline: collect → analyze → alert → report
-python3 main.py
+docker compose up dashboard api           # dashboard on :8501, API on :5001
+docker compose run --rm pipeline          # one live collection run
 ```
 
-### Launch Dashboard
+### Schedule it
 
-```bash
-python3 -m streamlit run scripts/app.py
-# Open http://localhost:8501
-```
-
-### Run Tests
-
-```bash
-python3 tests/test_suite.py
+```cron
+0 */6 * * * cd /path/to/threat-intelligence-platform && .venv/bin/python main.py >> logs/pipeline.log 2>&1
 ```
 
 ---
 
-## 📁 Project Structure
+## Configuration
 
-```
-threat-intelligence-platform/
-├── agents/
-│   ├── api_integration.py   # Live API clients (NVD, CISA KEV)
-│   ├── scout.py             # Threat collection agent
-│   ├── analyst.py           # AI threat enrichment agent
-│   ├── watchdog.py          # Relevance filtering agent
-│   └── reporter.py          # Report generation agent
-├── scripts/
-│   └── app.py               # Streamlit dashboard
-├── templates/
-│   └── report.html          # HTML report template
-├── data/
-│   ├── threats.db           # SQLite threat database
-│   └── org_profile.json     # Target environment config
-├── tests/
-│   └── test_suite.py        # Test suite (12 tests, all passing)
-├── outputs/                 # Generated reports
-└── main.py                  # Main orchestrator
-```
+Everything is set in `.env` (see `.env.example`) and read by `settings.py`. No paths are tied to one machine.
 
----
-
-## 📊 Sample Output
-
-```
-🔍 Phase 1: Threat Collection
-  ✓ NVD API: Retrieved 20 CVEs (last 30 days)
-  ✓ CISA KEV: Retrieved 20 actively-exploited vulnerabilities
-
-🧠 Phase 2: AI Analysis
-  ✓ Analyzed 40 threats
-  ✓ Critical: 22 | High: 5 | Medium: 13 | Low: 2
-
-🐕 Phase 3: Watchdog Alerts
-  ⚠️  8 threats match your tech stack
-
-📊 Phase 4: Reports Generated
-  ✓ HTML Report
-  ✓ JSON Export
-  ✓ CSV Export
-  ✓ Markdown Summary
-```
-
----
-
-## 🧪 Tests
-
-```bash
-$ python3 tests/test_suite.py
-
-Ran 12 tests in 0.798s
-✅ ALL TESTS PASSED!
-```
-
-Test coverage includes:
-- API integration (NVD, CISA KEV)
-- CVSS severity calculation
-- Threat data loading and validation
-- Watchdog relevance filtering
-- Organization profile loading
-
----
-
-## 🗺️ Architecture
-
-```
-┌─────────────────────────────────────────────────────┐
-│                   main.py (Orchestrator)            │
-└──────────┬──────────┬──────────┬────────────────────┘
-           │          │          │
-    ┌──────▼──┐  ┌────▼────┐ ┌──▼──────┐  ┌──────────┐
-    │  Scout  │  │Analyst  │ │Watchdog │  │ Reporter │
-    │  Agent  │  │  Agent  │ │  Agent  │  │  Agent   │
-    └──────┬──┘  └────┬────┘ └──┬──────┘  └──────────┘
-           │          │          │
-    ┌──────▼──────────▼──────────▼────────┐
-    │         SQLite Database             │
-    │    (threats, scores, alerts)        │
-    └─────────────────────────────────────┘
-           │
-    ┌──────▼──────────┐
-    │  Streamlit UI   │
-    │  localhost:8501 │
-    └─────────────────┘
-```
-
----
-
-## 🔧 Configuration
-
-Edit `data/org_profile.json` to customize the watchdog for your organization's tech stack:
+Your tech stack lives in `data/org_profile.json`:
 
 ```json
 {
-  "tech_stack": ["Windows", "Linux", "Apache", "Python", "MySQL"],
-  "critical_assets": ["web-server", "database", "auth-service"],
-  "alert_threshold": "High"
+  "org_name": "DemoCorp",
+  "tech_stack": ["Apache", "Linux", "WordPress", "MySQL", "Python"],
+  "industry": "small_business",
+  "alert_threshold": 7.5
 }
 ```
 
 ---
 
-## 📈 Roadmap
+## Tests
 
-- [ ] Shodan integration for exposed asset scanning
-- [ ] Email/Slack alerting for critical CVEs
-- [ ] AI-generated executive summaries (LLM)
-- [ ] Exploit PoC detection from GitHub
-- [ ] MITRE ATT&CK framework mapping
-- [ ] Docker containerization
+```bash
+python3 -m unittest discover -s tests -v
+```
 
----
-
-## 👤 About
-
-Built by **Paul Naeger** as a portfolio project for the **AI & Machine Learning AAS program** at Lone Star College, Texas.
-
-Demonstrates: multi-agent system design, REST API integration, SQLite data persistence, real-time dashboards, automated reporting, and test-driven development.
+18 tests, all offline: the feeds are mocked and each test uses a temporary database. They cover feed parsing and failure handling, database upserts and schema upgrades, AI result storage, ATT&CK mapping, stack matching, reports, alerts, and a full demo run of the pipeline.
 
 ---
 
-## 📄 License
+## Demo data
 
-MIT License — see [LICENSE](LICENSE) for details.
+`data/demo/threats_snapshot.json` holds 593 real CVEs collected from NVD and CISA KEV between April 17 and May 17, 2026, with 540 local-LLM summaries and ATT&CK mappings. `--demo` uses it, and a live run falls back to it when the feeds can't be reached, so a demo never depends on conference Wi-Fi.
+
+---
+
+## Roadmap to the demo
+
+- [x] Week 1: portable config, one entry point, Docker, offline tests, database fixes
+- [ ] Week 2: precise product matching (NVD CPE data) and a patch priority score (CVSS + KEV + EPSS)
+- [ ] Week 3: daily plain-English brief per business, hosted LLM option with Ollama fallback
+- [ ] Week 4: one web app: pick your stack, see what to patch, get alerts
+- [ ] Week 5: deploy and polish
+- [ ] Week 6: rehearse and freeze
+
+---
+
+## License
+
+MIT. See [LICENSE](LICENSE).

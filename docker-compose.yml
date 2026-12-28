@@ -1,0 +1,37 @@
+services:
+  dashboard:
+    build: .
+    ports:
+      - "8501:8501"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - pw-data:/app/data
+
+  api:
+    build: .
+    command: ["python3", "api.py"]
+    environment:
+      PW_API_HOST: 0.0.0.0
+    ports:
+      - "5001:5001"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - pw-data:/app/data
+
+  # Run a collection on demand:  docker compose run --rm pipeline
+  pipeline:
+    build: .
+    command: ["python3", "main.py"]
+    profiles: ["manual"]
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - pw-data:/app/data
+
+volumes:
+  pw-data:

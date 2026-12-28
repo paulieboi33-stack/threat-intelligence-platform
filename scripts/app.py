@@ -5,6 +5,9 @@ import json
 import os
 from datetime import datetime, timedelta
 from collections import defaultdict
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import settings
 
 st.set_page_config(
     page_title="🛡️ Threat Intelligence Platform",
@@ -79,7 +82,7 @@ st.markdown("""
 
 # ─── Data Loading ─────────────────────────────────────────────────────────────
 def load_from_sqlite():
-    db_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data', 'threats.db'))
+    db_path = str(settings.DB_PATH)
     if not os.path.exists(db_path):
         return None, None, None, None
     conn = sqlite3.connect(db_path)
@@ -118,17 +121,22 @@ def load_from_sqlite():
     return stats, threats, sources, trend
 
 def load_from_json():
-    json_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data', 'threats_export.json'))
+    json_path = str(settings.DEMO_SNAPSHOT_PATH)
     if not os.path.exists(json_path):
         return None, None, None, None
     with open(json_path) as f:
         data = json.load(f)
-    s = data['stats']
-    stats = (s['total'], s['critical'], s['high'], s['medium'], s['low'], s['last_collection'])
+    rows = data['threats']
+    count = lambda sev: sum(1 for t in rows if t.get('severity') == sev)
+    last = max((t.get('collected_at') or '' for t in rows), default='')
+    stats = (len(rows), count('Critical'), count('High'), count('Medium'), count('Low'), last)
     threats = [(t.get('cve_id'), t.get('severity'), t.get('cvss_score'), t.get('title'),
                 t.get('description'), t.get('ai_summary'), t.get('priority'),
                 t.get('threat_actor_interest'), t.get('collected_at')) for t in data['threats']]
-    sources = [(s['source'], s['count']) for s in data.get('sources', [])]
+    src_counts = defaultdict(int)
+    for t in rows:
+        src_counts[t.get('source') or 'unknown'] += 1
+    sources = sorted(src_counts.items(), key=lambda x: -x[1])
     day_map = defaultdict(lambda: [0,0,0,0,0])
     for t in data['threats']:
         day = (t.get('collected_at') or '')[:10]
@@ -211,7 +219,7 @@ tactic_counts = {}
 # Load MITRE data — SQLite if local, JSON threats if on Streamlit Cloud
 try:
     if using_live_db:
-        db_path_m = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data', 'threats.db'))
+        db_path_m = str(settings.DB_PATH)
         conn_m = sqlite3.connect(db_path_m)
         cursor_m = conn_m.cursor()
         cursor_m.execute("SELECT cve_id, severity, cvss_score, title, mitre_tactics, mitre_techniques, mitre_mappings FROM threats WHERE mitre_tactics IS NOT NULL AND mitre_tactics != '' AND mitre_tactics != '[]' ORDER BY CASE severity WHEN 'Critical' THEN 1 WHEN 'High' THEN 2 WHEN 'Medium' THEN 3 ELSE 4 END, cvss_score DESC")
@@ -224,7 +232,7 @@ try:
             # mitre fields stored in the full JSON
             pass
         # Load directly from JSON file for MITRE fields
-        json_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'data', 'threats_export.json'))
+        json_path = str(settings.DEMO_SNAPSHOT_PATH)
         if os.path.exists(json_path):
             with open(json_path) as f:
                 jdata = json.load(f)

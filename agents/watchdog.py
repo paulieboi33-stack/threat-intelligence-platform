@@ -10,39 +10,32 @@ from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 
+import settings
+
 console = Console()
 
 class WatchdogAgent:
     """Target environment alerting agent"""
     
+    DEFAULT_PROFILE = {
+        'org_name': 'DemoCorp',
+        'tech_stack': ['Apache', 'Linux', 'WordPress', 'MySQL', 'Python'],
+        'industry': 'small_business',
+        'alert_threshold': 7.5
+    }
+
     def __init__(self, org_profile_path=None):
-        self.org_profile_path = org_profile_path
+        self.org_profile_path = org_profile_path or settings.ORG_PROFILE_PATH
         self.org_profile = self._load_org_profile()
-    
+
     def _load_org_profile(self):
-        """Load organization profile"""
-        if self.org_profile_path:
-            try:
-                with open(self.org_profile_path, 'r') as f:
-                    profile = json.load(f)
-                    return profile
-            except:
-                # Default profile
-                return {
-                    'org_name': 'DemoCorp',
-                    'tech_stack': ['Apache', 'Linux', 'WordPress', 'MySQL', 'Python'],
-                    'industry': 'small_business',
-                    'alert_threshold': 7.5
-                }
-        else:
-            # Default profile
-            return {
-                'org_name': 'DemoCorp',
-                'tech_stack': ['Apache', 'Linux', 'WordPress', 'MySQL', 'Python'],
-                'industry': 'small_business',
-                'alert_threshold': 7.5
-            }
-    
+        """Load organization profile, falling back to the demo profile"""
+        try:
+            with open(self.org_profile_path, 'r') as f:
+                return json.load(f)
+        except (OSError, json.JSONDecodeError):
+            return dict(self.DEFAULT_PROFILE)
+
     def assess_threat_relevance(self, threat):
         """Assess if threat is relevant to target environment"""
         tech_stack = self.org_profile.get('tech_stack', [])

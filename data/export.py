@@ -9,6 +9,8 @@ import json
 from datetime import datetime
 from rich.console import Console
 
+import settings
+
 console = Console()
 
 class DataExporter:
@@ -16,7 +18,7 @@ class DataExporter:
     
     def __init__(self, db=None):
         self.db = db
-        self.output_dir = '/Users/paulnaeger/.openclaw/workspace/agents/threat-intel/outputs'
+        self.output_dir = str(settings.OUTPUT_DIR)
     
     def export_all(self, format='json', limit=None):
         """Export all threats"""
