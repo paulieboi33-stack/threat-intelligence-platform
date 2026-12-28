@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Threat Intelligence REST API
-=============================
-Flask API exposing threat data and platform controls.
-Run: python3 api.py
+Patch Watch server
+==================
+Runs the web app (pages in web.py) and the JSON API under /api.
+Run: python3 api.py   then open http://localhost:5001
 Set PW_API_HOST=0.0.0.0 to reach it from other devices on your network.
 Set PW_API_TOKEN to require a token for POST /api/run.
 """
@@ -17,9 +17,14 @@ import sys
 import threading
 from datetime import datetime
 
-app = Flask(__name__)
+import secrets
 
 import settings
+from web import bp as web_bp
+
+app = Flask(__name__)
+app.secret_key = os.getenv("PW_SECRET_KEY") or secrets.token_hex(32)
+app.register_blueprint(web_bp)
 
 DB_PATH = str(settings.DB_PATH)
 BASE_DIR = str(settings.BASE_DIR)
@@ -49,15 +54,17 @@ def control_panel():
         'control.html'
     )
 
-@app.route('/')
+@app.route('/api')
 def index():
     """API root — list all endpoints"""
     return jsonify({
-        "name": "Threat Intelligence Platform API",
+        "name": "Patch Watch API",
         "version": "1.0",
         "built_by": "Paul Naeger | Lone Star College AI & ML",
         "endpoints": {
             "GET  /api/status":          "Platform status and stats",
+            "GET  /api/patch-list":      "CVEs that affect the main profile, most urgent first",
+            "GET  /api/briefs":          "Latest daily brief per business",
             "GET  /api/threats":         "All threats (supports ?severity=Critical&limit=20)",
             "GET  /api/threats/<cve_id>":"Single threat by CVE ID",
             "GET  /api/mitre":           "MITRE ATT&CK tactic summary",
@@ -66,7 +73,6 @@ def index():
             "GET  /api/run/status":      "Check if pipeline is running",
         },
         "github": "https://github.com/paulieboi33-stack/threat-intelligence-platform",
-        "dashboard": "https://threat-intelligence-platform-hwlwosewldz68jyv8f8wbn.streamlit.app"
     })
 
 

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Patch Watch{% endblock %}</title>
+<style>
+  :root { --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f5f7fb; --card:#fff; --brand:#3538cd; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: var(--bg); color: var(--ink); }
+  header { background: #111827; color: #fff; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; padding-bottom: 14px; }
+  header a { color: #fff; text-decoration: none; font-weight: 600; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 24px 18px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 28px 0 10px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .card { background: var(--card); border-radius: 12px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.06); margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }
+  .stat { background: var(--card); border-radius: 12px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.06); text-decoration: none; color: inherit; display: block; }
+  .stat b { display: block; font-size: 28px; }
+  .stat.on { outline: 2px solid var(--brand); }
+  .btn { display: inline-block; background: var(--brand); color: #fff; border: 0; border-radius: 8px; padding: 10px 16px; font-size: 15px; text-decoration: none; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+  .label { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .l-now { background: #fde2e1; color: #b42318; }
+  .l-week { background: #feefc7; color: #b54708; }
+  .l-plan { background: #e0eaff; color: #3538cd; }
+  .l-mon { background: #eef0f4; color: #475467; }
+  .kev { color: #b42318; font-weight: 600; }
+  a { color: var(--brand); }
+  input[type=text], input[type=email], textarea { width: 100%; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 15px; font-family: inherit; }
+  fieldset { border: 0; padding: 0; margin: 0 0 18px; }
+  legend { font-weight: 600; margin-bottom: 8px; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 14px; }
+  .checks label { display: flex; gap: 8px; align-items: center; font-size: 15px; }
+  .errors { background: #fde2e1; color: #b42318; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+  .summary { margin-top: 6px; font-size: 14px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a href="{{ url_for('web.home') }}">🛡️ Patch Watch</a><a href="{{ url_for('web.new_business') }}">+ Add a business</a></div></header>
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

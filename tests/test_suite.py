@@ -83,6 +83,7 @@ class TempDirTestCase(unittest.TestCase):
             mock.patch.object(settings, "OUTPUT_DIR", tmp / "outputs"),
             mock.patch.object(settings, "DATA_DIR", tmp),
             mock.patch.object(settings, "ALERT_STATE_PATH", tmp / "alert_state.json"),
+            mock.patch.object(settings, "PROFILES_DIR", tmp / "profiles"),
             mock.patch.object(analyst, "DB_PATH", str(self.db_path)),
             mock.patch.object(mitre_mapper, "DB_PATH", str(self.db_path)),
             mock.patch.object(alerter, "DB_PATH", str(self.db_path)),
@@ -481,6 +482,79 @@ class TestBriefer(TempDirTestCase):
         self.assertEqual(b["headline"], "Nothing in your stack needs patching right now")
 
 
+class TestWordPressPlugins(unittest.TestCase):
+    def cpe(self, vendor, product, target_sw="*"):
+        return f"cpe:2.3:a:{vendor}:{product}:1.0:*:*:*:*:{target_sw}:*:*"
+
+    def test_plugin_cpe_needs_a_listed_plugin(self):
+        threat = {"affected_cpes": [self.cpe("elementor", "elementor_website_builder", "wordpress")]}
+        self.assertTrue(match_threat(threat, ["WordPress"], ["Elementor"]).is_match)
+        self.assertFalse(match_threat(threat, ["WordPress"], ["WooCommerce"]).is_match)
+        self.assertTrue(match_threat(threat, ["WordPress"]).is_match)   # no list: every plugin counts
+
+    def test_core_always_matches(self):
+        threat = {"affected_cpes": [self.cpe("wordpress", "wordpress")]}
+        self.assertTrue(match_threat(threat, ["WordPress"], ["WooCommerce"]).is_match)
+
+    def test_plugin_keyword_fallback(self):
+        threat = {"description": "The Contact Form 7 plugin for WordPress is vulnerable to XSS"}
+        self.assertTrue(match_threat(threat, ["WordPress"], ["Contact Form 7"]).is_match)
+        self.assertFalse(match_threat(threat, ["WordPress"], ["WooCommerce"]).is_match)
+        core = {"description": "A flaw in WordPress core allows XSS"}
+        self.assertTrue(match_threat(core, ["WordPress"], ["WooCommerce"]).is_match)
+
+
+class TestWebApp(TempDirTestCase):
+    def setUp(self):
+        super().setUp()
+        import api
+        api.app.config["TESTING"] = True
+        self.client = api.app.test_client()
+        db = ThreatDatabase(self.db_path)
+        threats = prioritize([
+            {"cve_id": "CVE-2026-0001", "cvss_score": 9.8, "kev": True, "vendor": "Microsoft",
+             "product": "Windows", "title": "Windows flaw", "description": "Windows flaw"},
+            {"cve_id": "CVE-2026-0002", "cvss_score": 7.5, "title": "plugin",
+             "description": "The Elementor plugin for WordPress is vulnerable"},
+        ], {})
+        db.save_threat_batch(threats, source="test")
+
+    def csrf(self):
+        self.client.get("/businesses/new")
+        with self.client.session_transaction() as sess:
+            return sess["csrf"]
+
+    def test_add_business_then_see_patch_list(self):
+        r = self.client.post("/businesses/new", data={
+            "csrf": self.csrf(), "org_name": "Test Bakery",
+            "tech_stack": ["Microsoft Windows", "WordPress"], "wordpress_plugins": "WooCommerce",
+        })
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue((settings.PROFILES_DIR / "test-bakery.json").exists())
+        page = self.client.get("/b/test-bakery").get_data(as_text=True)
+        self.assertIn("CVE-2026-0001", page)
+        self.assertNotIn("CVE-2026-0002", page)        # Elementor isn't in their plugin list
+        self.assertIn("Test Bakery", self.client.get("/").get_data(as_text=True))
+        brief = self.client.get("/b/test-bakery/brief").get_data(as_text=True)
+        self.assertIn("1 update to install today", brief)
+
+    def test_form_errors_and_csrf(self):
+        r = self.client.post("/businesses/new", data={"csrf": self.csrf(), "org_name": "", "tech_stack": []})
+        self.assertIn("Give the business a name", r.get_data(as_text=True))
+        r = self.client.post("/businesses/new", data={"csrf": "wrong", "org_name": "X", "tech_stack": ["Linux"]})
+        self.assertEqual(r.status_code, 400)
+
+    def test_edit_and_unknown_business(self):
+        self.client.post("/businesses/new", data={"csrf": self.csrf(), "org_name": "Shop",
+                                                  "tech_stack": ["Linux"]})
+        r = self.client.post("/b/shop/edit", data={"csrf": self.csrf(), "org_name": "Shop",
+                                                   "tech_stack": ["Microsoft Windows"]})
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("CVE-2026-0001", self.client.get("/b/shop").get_data(as_text=True))
+        self.assertEqual(self.client.get("/b/does-not-exist").status_code, 404)
+        self.assertEqual(self.client.get("/b/..%2Fsecrets").status_code, 404)
+
+
 class TestPipelineDemo(TempDirTestCase):
     def test_demo_run_end_to_end_offline(self):
         import main
@@ -493,7 +567,7 @@ class TestPipelineDemo(TempDirTestCase):
         self.assertEqual(total, len(threats))
         self.assertGreater(mapped, 0)
         self.assertTrue((settings.OUTPUT_DIR / "report.html").is_file())
-        self.assertEqual(len(pipeline.briefs), len(briefer.load_profiles()))
+        self.assertEqual(len(pipeline.briefs), len(briefer.load_profiles()))  # temp folder: falls back to org_profile
         for paths in pipeline.briefs:
             self.assertTrue(Path(paths["html"]).is_file())
 

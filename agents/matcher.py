@@ -13,6 +13,10 @@ It tries three ways, best first:
             has no CPE data yet (NVD often hasn't analyzed new CVEs), so a
             CVE about Cisco that happens to mention "python" in passing no
             longer counts as a Python vulnerability.
+
+Most WordPress CVEs are in plugins, and a site is only exposed if it runs
+that plugin. When a business lists its plugins (wp_plugins), a plugin CVE
+matches only if it names one of them. WordPress core always matches.
 """
 
 import re
@@ -136,9 +140,24 @@ class MatchResult:
         return bool(self.matched)
 
 
-def match_threat(threat: dict, stack: list) -> MatchResult:
-    """Match one CVE against a list of stack names."""
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+
+
+def _is_wp_plugin_text(text: str) -> bool:
+    t = text.lower()
+    return "plugin for wordpress" in t or "wordpress plugin" in t or "theme for wordpress" in t
+
+
+def _names_plugin(text: str, wp_plugins) -> bool:
+    hay = f" {_norm(text)} "
+    return any(f" {_norm(p)} " in hay for p in wp_plugins if _norm(p))
+
+
+def match_threat(threat: dict, stack: list, wp_plugins=None) -> MatchResult:
+    """Match one CVE against a list of stack names (and, optionally, WordPress plugins)."""
     names = [canonical_name(s) for s in stack]
+    wp_plugins = [p for p in (wp_plugins or []) if p and p.strip()]
     cpes = [parse_cpe(c) for c in threat.get("affected_cpes") or []]
     cpes = [c for c in cpes if c]
 
@@ -149,10 +168,15 @@ def match_threat(threat: dict, stack: list) -> MatchResult:
         if not entry:
             continue
         for c in cpes:
-            if any(_pattern_matches(p, c["vendor"], c["product"]) for p in entry["cpe"]) or \
-               c["target_sw"] in entry.get("target_sw", []):
+            if any(_pattern_matches(p, c["vendor"], c["product"]) for p in entry["cpe"]):
                 exact.append(name)
                 break
+            if c["target_sw"] in entry.get("target_sw", []):
+                # A WordPress plugin or theme: only counts if the business runs it
+                if not wp_plugins or _names_plugin(c["product"].replace("_", " "), wp_plugins) or \
+                   _names_plugin(threat.get("description") or "", wp_plugins):
+                    exact.append(name)
+                    break
     if exact:
         return MatchResult(exact, "exact")
     if cpes:
@@ -183,5 +207,8 @@ def match_threat(threat: dict, stack: list) -> MatchResult:
         entry = PRODUCT_CATALOG.get(name)
         keywords = entry["keywords"] if entry else [name.lower()]
         if any(re.search(r"(?<![a-z0-9])" + re.escape(k.strip()) + r"(?![a-z0-9])", text) for k in keywords):
+            if name == "WordPress" and wp_plugins and _is_wp_plugin_text(text) \
+               and not _names_plugin(text, wp_plugins):
+                continue   # a plugin this business doesn't run
             words.append(name)
     return MatchResult(words, "keyword" if words else "none")

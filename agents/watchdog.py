@@ -48,7 +48,7 @@ class WatchdogAgent:
 
     def assess_threat_relevance(self, threat):
         """Does this CVE affect something in our tech stack?"""
-        result = match_threat(threat, self.tech_stack)
+        result = match_threat(threat, self.tech_stack, self.org_profile.get('wordpress_plugins'))
         if result.is_match:
             how = {"exact": "NVD product data", "kev": "CISA KEV product",
                    "keyword": "description mentions it"}[result.match_type]

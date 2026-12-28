@@ -41,8 +41,7 @@ cp .env.example .env        # optional: NVD key, Ollama, SMTP
 
 python3 main.py --demo      # offline run from the bundled snapshot of real CVEs
 python3 main.py             # live run against NVD and CISA KEV
-python3 -m streamlit run scripts/app.py   # dashboard at http://localhost:8501
-python3 api.py                            # REST API at http://localhost:5001 (try /api/patch-list)
+python3 api.py              # web app at http://localhost:5001, JSON API under /api
 ```
 
 ### AI (optional)
@@ -57,10 +56,19 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 
 The default model is `claude-opus-5-6` at low effort (set `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT` to change). Claude Opus 5.6 needs an organization with 30-day data retention; under zero data retention use `claude-opus-5-5`. Each run makes up to `PW_AI_SUMMARY_LIMIT` (default 20) summary calls plus one call per brief, and AI-written fields only ever restate facts from NVD, CISA and EPSS.
 
+### The web app
+
+- **Your businesses** (`/`): each business and how many updates it needs.
+- **Add a business** (`/businesses/new`): name, the software it runs (38 products in five groups), its WordPress plugins and an email for the brief.
+- **Patch list** (`/b/<business>`): every vulnerability that affects it, most urgent first, filterable by Patch now, Patch this week, Plan to patch and Monitor, with why each one is ranked where it is.
+- **Today's brief** (`/b/<business>/brief`): the one-minute daily brief.
+
+The older Streamlit analyst dashboard is still in `scripts/app.py` (`python3 -m streamlit run scripts/app.py`), because a Streamlit Cloud deployment may depend on it.
+
 ### Docker
 
 ```bash
-docker compose up dashboard api           # dashboard on :8501, API on :5001
+docker compose up web                     # web app on :5001
 docker compose run --rm pipeline          # one live collection run
 ```
 
@@ -81,15 +89,18 @@ Each business gets a brief like this one (from the offline demo):
 >
 > 1. **Microsoft Office: Patch now (today).** Microsoft Office Excel contains a remote code execution vulnerability... Why: attackers are already using this flaw (CISA lists it as actively exploited). What to do: install the latest security update for Microsoft Office.
 
-Businesses are JSON files in `data/profiles/` (three samples included):
+Businesses are added in the web app and saved as JSON files in `data/profiles/` (three samples included):
 
 ```json
 {
   "org_name": "Main Street Bakery",
   "tech_stack": ["WordPress", "Microsoft Windows", "Microsoft Office", "Google Chrome"],
+  "wordpress_plugins": ["WooCommerce", "Elementor"],
   "email": "owner@example.com"
 }
 ```
+
+Most WordPress vulnerabilities are in plugins. When a business lists its plugins, it only hears about those (and WordPress core).
 
 `python3 main.py --email-briefs` emails each one its brief (needs the SMTP settings). `GET /api/briefs` and `GET /api/briefs/<slug>` return them as JSON.
 
@@ -130,7 +141,7 @@ Your tech stack lives in `data/org_profile.json`:
 python3 -m unittest discover -s tests -v
 ```
 
-44 tests, all offline: the feeds and the AI are mocked and each test uses a temporary database. They cover feed parsing (CPEs, KEV marks, failures), product matching and its false-positive guards, the priority score and EPSS, the Claude and Ollama client (call shape, refusals, errors), the Analyst, the daily brief, database upserts and schema upgrades, ATT&CK mapping, the patch list, reports, alerts, and a full demo run of the pipeline.
+50 tests, all offline: the feeds and the AI are mocked and each test uses a temporary database. They cover feed parsing (CPEs, KEV marks, failures), product matching and its false-positive guards, the priority score and EPSS, the Claude and Ollama client (call shape, refusals, errors), the Analyst, the daily brief, database upserts and schema upgrades, ATT&CK mapping, the patch list, WordPress plugin filtering, the web app (adding and editing a business, form checks, CSRF, unknown pages), reports, alerts, and a full demo run of the pipeline.
 
 ---
 
@@ -151,7 +162,7 @@ python3 scripts/refresh_demo_snapshot.py --days 60 --limit 1500
 - [x] Week 1: portable config, one entry point, Docker, offline tests, database fixes
 - [x] Week 2: precise product matching (NVD CPE data) and a patch priority score (CVSS + KEV + EPSS)
 - [x] Week 3: daily plain-English brief per business, hosted LLM option with Ollama fallback
-- [ ] Week 4: one web app: pick your stack, see what to patch, get alerts
+- [x] Week 4: one web app: pick your stack, see what to patch, get alerts
 - [ ] Week 5: deploy and polish
 - [ ] Week 6: rehearse and freeze
 

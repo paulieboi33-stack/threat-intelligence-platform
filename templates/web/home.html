@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Your businesses</h1>
+<p class="muted">Patch Watch checks new vulnerabilities from NIST and CISA against the software each business runs, and tells it what to update first.</p>
+{% if not rows %}
+<div class="card">
+  <p>No businesses yet.</p>
+  <a class="btn" href="{{ url_for('web.new_business') }}">Add your first business</a>
+</div>
+{% endif %}
+{% for r in rows %}
+<a class="card stat" href="{{ url_for('web.business', slug=r.profile.slug) }}">
+  <div class="row">
+    <div>
+      <div style="font-size:18px;font-weight:600">{{ r.profile.org_name }}</div>
+      <div class="muted">{{ r.profile.tech_stack | join(", ") }}</div>
+    </div>
+    <div style="text-align:right">
+      {% if r.now %}<span class="label l-now">{{ r.now }} to patch now</span>
+      {% elif r.week %}<span class="label l-week">{{ r.week }} this week</span>
+      {% else %}<span class="label l-mon">Nothing urgent</span>{% endif %}
+      <div class="muted">{{ r.total }} affect it</div>
+    </div>
+  </div>
+</a>
+{% endfor %}
+{% endblock %}

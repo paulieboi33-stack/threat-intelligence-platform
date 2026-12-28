@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ profile.org_name }} · Patch Watch{% endblock %}
+{% block content %}
+<div class="row">
+  <div>
+    <h1>{{ profile.org_name }}</h1>
+    <div class="muted">{{ profile.tech_stack | join(", ") }}{% if profile.wordpress_plugins %} · Plugins: {{ profile.wordpress_plugins | join(", ") }}{% endif %}</div>
+  </div>
+  <div style="white-space:nowrap">
+    <a class="btn" href="{{ url_for('web.brief', slug=profile.slug) }}">Today's brief</a>
+    <a class="btn ghost" href="{{ url_for('web.edit_business', slug=profile.slug) }}">Edit</a>
+  </div>
+</div>
+
+<div class="grid">
+  {% for lbl in labels %}
+  <a class="stat {% if label == lbl %}on{% endif %}" href="{{ url_for('web.business', slug=profile.slug, show=lbl) }}"><b>{{ counts[lbl] }}</b>{{ lbl }}</a>
+  {% endfor %}
+</div>
+<p class="muted">{{ affecting }} of {{ total }} vulnerabilities in the database affect this business.
+{% if label %}Showing "{{ label }}" only. <a href="{{ url_for('web.business', slug=profile.slug) }}">Show all</a>{% endif %}</p>
+
+{% for t in items %}
+{% set lbl = t.priority_label or "Monitor" %}
+<div class="card">
+  <div class="row">
+    <div>
+      <span class="label {{ {'Patch now':'l-now','Patch this week':'l-week','Plan to patch':'l-plan'}.get(lbl, 'l-mon') }}">{{ lbl }}</span>
+      <strong>{{ (t.matched_products or []) | join(", ") }}</strong>
+    </div>
+    <a class="muted" href="https://nvd.nist.gov/vuln/detail/{{ t.cve_id }}">{{ t.cve_id }}</a>
+  </div>
+  <div class="summary">{{ t.ai_summary or (t.description[:300] if t.description else t.title) }}</div>
+  <div class="muted" style="margin-top:6px">
+    Score {{ t.priority_score }}
+    {% if t.kev %} · <span class="kev">actively exploited</span>{% endif %}
+    {% if t.epss is not none %} · {{ "%.0f" | format(t.epss * 100) }}% chance of attack in 30 days{% endif %}
+    {% if not t.cvss_missing and t.cvss_score %} · CVSS {{ t.cvss_score }}{% endif %}
+    {% if t.kev_due_date %} · CISA fix-by date {{ t.kev_due_date }}{% endif %}
+    · matched by {{ {'exact':'NVD product data','kev':'CISA product name','keyword':'description'}.get(t.match_type, t.match_type) }}
+  </div>
+</div>
+{% else %}
+<div class="card">Nothing here. {% if not total %}Run <code>python3 main.py --demo</code> or <code>python3 main.py</code> to load vulnerabilities.{% endif %}</div>
+{% endfor %}
+{% endblock %}

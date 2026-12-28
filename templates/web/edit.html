@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Add a business' if is_new else 'Edit ' ~ profile.org_name }} · Patch Watch{% endblock %}
+{% block content %}
+<h1>{{ 'Add a business' if is_new else 'Edit ' ~ profile.org_name }}</h1>
+<p class="muted">Tick the software the business uses. Patch Watch only alerts you about flaws in these.</p>
+{% if errors %}<div class="errors">{% for e in errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+<form method="post" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <fieldset>
+    <legend>Business name</legend>
+    <input type="text" name="org_name" value="{{ profile.org_name }}" maxlength="80" required>
+  </fieldset>
+  {% for group, products in categories.items() %}
+  <fieldset>
+    <legend>{{ group }}</legend>
+    <div class="checks">
+      {% for p in products %}
+      <label><input type="checkbox" name="tech_stack" value="{{ p }}" {% if p in profile.tech_stack %}checked{% endif %}> {{ p }}</label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+  <fieldset>
+    <legend>WordPress plugins (optional)</legend>
+    <p class="muted" style="margin-top:0">Most WordPress flaws are in plugins. List yours, one per line or separated by commas, and you'll only hear about those. Leave it empty to hear about every plugin.</p>
+    <textarea name="wordpress_plugins" rows="3" placeholder="WooCommerce, Elementor, Contact Form 7">{{ (profile.wordpress_plugins or []) | join(", ") }}</textarea>
+  </fieldset>
+  <fieldset>
+    <legend>Email for the daily brief (optional)</legend>
+    <input type="email" name="email" value="{{ profile.email or '' }}" placeholder="owner@example.com">
+  </fieldset>
+  <button class="btn" type="submit">{{ 'Add business' if is_new else 'Save changes' }}</button>
+  {% if not is_new %}<a class="btn ghost" href="{{ url_for('web.business', slug=profile.slug) }}">Cancel</a>{% endif %}
+</form>
+{% endblock %}

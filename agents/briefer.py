@@ -18,6 +18,7 @@ from pathlib import Path
 import jinja2
 
 import settings
+from api_integration import calculate_severity
 from llm import LLMClient
 
 MAX_ITEMS = 10
@@ -42,7 +43,8 @@ def _why(t: dict) -> str:
     if t.get("epss") is not None:
         parts.append(f"FIRST.org estimates a {t['epss']:.0%} chance it is exploited in the next 30 days.")
     if t.get("cvss_score") and not t.get("cvss_missing"):
-        parts.append(f"Rated {t.get('severity', '').lower()} ({t['cvss_score']}/10).")
+        severity = (t.get("severity") or calculate_severity(float(t["cvss_score"]))).lower()
+        parts.append(f"Rated {severity} ({t['cvss_score']}/10).")
     return " ".join(parts)
 
 
