@@ -6,7 +6,7 @@
 
 **Patch Watch tells a small business which new vulnerabilities affect the software it actually runs, and what to patch first.**
 
-A team of AI agents pulls new CVEs from the National Vulnerability Database and CISA's Known Exploited Vulnerabilities catalog, matches them to the exact products you run, ranks them by how urgently they need patching, explains each one in plain English with a local LLM, maps it to MITRE ATT&CK, and emails you when something in your stack needs patching now.
+A team of AI agents pulls new CVEs from the National Vulnerability Database and CISA's Known Exploited Vulnerabilities catalog, matches them to the exact products you run, ranks them by how urgently they need patching, explains each one in plain English with Claude or a local model, maps it to MITRE ATT&CK, and sends each business a one-minute daily brief: what to update today, what can wait, and why.
 
 > Status: in active development. Built by Paul Naeger, AI & Machine Learning AAS program, Lone Star College. It grew out of my multi-agent threat intelligence class project (see `docs/`).
 
@@ -19,10 +19,11 @@ A team of AI agents pulls new CVEs from the National Vulnerability Database and 
 | Scout | `agents/api_integration.py` | Pulls the last 30 days of CVEs from NVD (API 2.0) with their CPE product data, plus everything CISA added to KEV in the last 90 days |
 | Prioritizer | `agents/prioritizer.py` | Scores each CVE 0 to 100 from CVSS, CISA KEV and FIRST.org EPSS, and labels it Patch now, Patch this week, Plan to patch or Monitor |
 | Matcher | `agents/matcher.py` | Matches CVEs to 38 common business products by NVD's CPE data, then CISA KEV names, then keywords only as a last resort |
-| Analyst | `agents/analyst.py` | Writes a plain-English summary, attack scenario, fix and priority for each CVE with a local LLM (Ollama) |
+| Analyst | `agents/analyst.py` | Writes a plain-English summary, attack scenario and fix for the most urgent CVEs, with Claude or a local Ollama model (`agents/llm.py`) |
 | MITRE Mapper | `agents/mitre_mapper.py` | Maps each CVE to ATT&CK tactics and techniques |
 | Watchdog | `agents/watchdog.py` | Builds your patch list: the CVEs that affect your tech stack (`data/org_profile.json`), most urgent first |
-| Reporter | `agents/reporter.py` | Writes the patch list as HTML and Markdown to `outputs/` |
+| Reporter | `agents/reporter.py` | Writes the full patch list as HTML and Markdown to `outputs/` |
+| Briefer | `agents/briefer.py` | Writes each business a short daily brief (HTML, Markdown, JSON in `outputs/briefs/`) and can email it |
 | Alerter | `agents/alerter.py` | Emails new "Patch now" CVEs in your stack over SMTP |
 
 `main.py` runs them in order and keeps everything in a SQLite database (`data/threats.db`).
@@ -44,7 +45,17 @@ python3 -m streamlit run scripts/app.py   # dashboard at http://localhost:8501
 python3 api.py                            # REST API at http://localhost:5001 (try /api/patch-list)
 ```
 
-The AI step uses [Ollama](https://ollama.com) if it is running (`ollama pull llama3.1:8b`). Without it, the pipeline still runs and skips the summaries. Use `--no-ai` to skip it on purpose.
+### AI (optional)
+
+The Analyst and Briefer use Claude when Anthropic credentials are available, otherwise [Ollama](https://ollama.com) if it is running (`ollama pull llama3.1:8b`), otherwise no model. Without a model everything still runs: reports use the CVE descriptions and the brief uses a plain template. `--no-ai` skips it on purpose.
+
+For Claude:
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+The default model is `claude-opus-5-6` at low effort (set `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT` to change). Claude Opus 5.6 needs an organization with 30-day data retention; under zero data retention use `claude-opus-5-5`. Each run makes up to `PW_AI_SUMMARY_LIMIT` (default 20) summary calls plus one call per brief, and AI-written fields only ever restate facts from NVD, CISA and EPSS.
 
 ### Docker
 
@@ -58,6 +69,29 @@ docker compose run --rm pipeline          # one live collection run
 ```cron
 0 */6 * * * cd /path/to/threat-intelligence-platform && .venv/bin/python main.py >> logs/pipeline.log 2>&1
 ```
+
+---
+
+## Daily briefs
+
+Each business gets a brief like this one (from the offline demo):
+
+> **7 updates to install today**
+> Lakeside Law Office
+>
+> 1. **Microsoft Office: Patch now (today).** Microsoft Office Excel contains a remote code execution vulnerability... Why: attackers are already using this flaw (CISA lists it as actively exploited). What to do: install the latest security update for Microsoft Office.
+
+Businesses are JSON files in `data/profiles/` (three samples included):
+
+```json
+{
+  "org_name": "Main Street Bakery",
+  "tech_stack": ["WordPress", "Microsoft Windows", "Microsoft Office", "Google Chrome"],
+  "email": "owner@example.com"
+}
+```
+
+`python3 main.py --email-briefs` emails each one its brief (needs the SMTP settings). `GET /api/briefs` and `GET /api/briefs/<slug>` return them as JSON.
 
 ---
 
@@ -96,7 +130,7 @@ Your tech stack lives in `data/org_profile.json`:
 python3 -m unittest discover -s tests -v
 ```
 
-34 tests, all offline: the feeds are mocked and each test uses a temporary database. They cover feed parsing (CPEs, KEV marks, failures), product matching and its false-positive guards, the priority score and EPSS, database upserts and schema upgrades, AI result storage, ATT&CK mapping, the patch list, reports, alerts, and a full demo run of the pipeline.
+44 tests, all offline: the feeds and the AI are mocked and each test uses a temporary database. They cover feed parsing (CPEs, KEV marks, failures), product matching and its false-positive guards, the priority score and EPSS, the Claude and Ollama client (call shape, refusals, errors), the Analyst, the daily brief, database upserts and schema upgrades, ATT&CK mapping, the patch list, reports, alerts, and a full demo run of the pipeline.
 
 ---
 
@@ -116,7 +150,7 @@ python3 scripts/refresh_demo_snapshot.py --days 60 --limit 1500
 
 - [x] Week 1: portable config, one entry point, Docker, offline tests, database fixes
 - [x] Week 2: precise product matching (NVD CPE data) and a patch priority score (CVSS + KEV + EPSS)
-- [ ] Week 3: daily plain-English brief per business, hosted LLM option with Ollama fallback
+- [x] Week 3: daily plain-English brief per business, hosted LLM option with Ollama fallback
 - [ ] Week 4: one web app: pick your stack, see what to patch, get alerts
 - [ ] Week 5: deploy and polish
 - [ ] Week 6: rehearse and freeze

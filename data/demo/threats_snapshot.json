@@ -1,5 +1,5 @@
 {
- "description": "Snapshot of real CVEs collected Apr 17 to May 17 2026 from NVD and CISA KEV, for offline demos.",
+ "description": "Snapshot of real CVEs collected Apr 17 to May 17 2026 from NVD and CISA KEV, for offline demos. CVEs from the CISA KEV feed carry a placeholder CVSS of 9.0 and are marked cvss_missing.",
  "threats": [
   {
    "source": "unknown",
@@ -20,7 +20,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Credential Access\", \"Privilege Escalation\"]",
    "mitre_techniques": "[\"T1134: Access Token Manipulation\", \"T1110: Brute Force\"]",
-   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -41,7 +42,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Initial Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -62,7 +64,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Execution\"]",
    "mitre_techniques": "[\"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -83,7 +86,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Initial Access\", \"Execution\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -104,7 +108,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Exploitation\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\"]",
-   "mitre_mappings": "[{\"tactic\": \"Exploitation\", \"tactic_id\": \"TA0000\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Exploitation\", \"tactic_id\": \"TA0000\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -125,7 +130,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Initial Access\", \"Execution\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -146,7 +152,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Privilege Escalation\"]",
    "mitre_techniques": "[\"T1068: Exploitation for Privilege Escalation\"]",
-   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -167,7 +174,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Initial Access\", \"Execution\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -188,7 +196,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Impact\"]",
    "mitre_techniques": "[\"T1485: Data Destruction\"]",
-   "mitre_mappings": "[{\"tactic\": \"Impact\", \"tactic_id\": \"TA0040\", \"technique\": \"Data Destruction\", \"technique_id\": \"T1485\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1485/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Impact\", \"tactic_id\": \"TA0040\", \"technique\": \"Data Destruction\", \"technique_id\": \"T1485\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1485/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -209,7 +218,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Impact\", \"Execution\"]",
    "mitre_techniques": "[\"T1059: Command and Scripting Interpreter\", \"T1203: Exploitation for Client Execution\", \"T1485: Data Destruction\"]",
-   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Exploitation for Client Execution\", \"technique_id\": \"T1203\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1203/\"}, {\"tactic\": \"Impact\", \"tactic_id\": \"TA0040\", \"technique\": \"Data Destruction\", \"technique_id\": \"T1485\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1485/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Exploitation for Client Execution\", \"technique_id\": \"T1203\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1203/\"}, {\"tactic\": \"Impact\", \"tactic_id\": \"TA0040\", \"technique\": \"Data Destruction\", \"technique_id\": \"T1485\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1485/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -230,7 +240,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Initial Access\", \"Execution\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -251,7 +262,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Execution\"]",
    "mitre_techniques": "[\"T1059: Command and Scripting Interpreter\", \"T1203: Exploitation for Client Execution\"]",
-   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Exploitation for Client Execution\", \"technique_id\": \"T1203\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1203/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Exploitation for Client Execution\", \"technique_id\": \"T1203\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1203/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -272,7 +284,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Initial Access\", \"Execution\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10793,7 +10806,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Command and Control\", \"Defense Evasion\", \"Privilege Escalation\", \"Initial Access\", \"Credential Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1134: Access Token Manipulation\", \"T1211: Exploitation for Defense Evasion\", \"T1110: Brute Force\", \"T1071: Application Layer Protocol\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Defense Evasion\", \"tactic_id\": \"TA0005\", \"technique\": \"Exploitation for Defense Evasion\", \"technique_id\": \"T1211\", \"color\": \"#1abc9c\", \"url\": \"https://attack.mitre.org/techniques/T1211/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}, {\"tactic\": \"Command and Control\", \"tactic_id\": \"TA0011\", \"technique\": \"Application Layer Protocol\", \"technique_id\": \"T1071\", \"color\": \"#d35400\", \"url\": \"https://attack.mitre.org/techniques/T1071/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Defense Evasion\", \"tactic_id\": \"TA0005\", \"technique\": \"Exploitation for Defense Evasion\", \"technique_id\": \"T1211\", \"color\": \"#1abc9c\", \"url\": \"https://attack.mitre.org/techniques/T1211/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}, {\"tactic\": \"Command and Control\", \"tactic_id\": \"TA0011\", \"technique\": \"Application Layer Protocol\", \"technique_id\": \"T1071\", \"color\": \"#d35400\", \"url\": \"https://attack.mitre.org/techniques/T1071/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10814,7 +10828,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Credential Access\", \"Initial Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1110: Brute Force\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10835,7 +10850,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Command and Control\", \"Execution\", \"Initial Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\", \"T1071: Application Layer Protocol\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Command and Control\", \"tactic_id\": \"TA0011\", \"technique\": \"Application Layer Protocol\", \"technique_id\": \"T1071\", \"color\": \"#d35400\", \"url\": \"https://attack.mitre.org/techniques/T1071/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Command and Control\", \"tactic_id\": \"TA0011\", \"technique\": \"Application Layer Protocol\", \"technique_id\": \"T1071\", \"color\": \"#d35400\", \"url\": \"https://attack.mitre.org/techniques/T1071/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10856,7 +10872,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Impact\", \"Privilege Escalation\", \"Initial Access\", \"Credential Access\", \"Execution\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\", \"T1068: Exploitation for Privilege Escalation\", \"T1110: Brute Force\", \"T1485: Data Destruction\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}, {\"tactic\": \"Impact\", \"tactic_id\": \"TA0040\", \"technique\": \"Data Destruction\", \"technique_id\": \"T1485\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1485/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}, {\"tactic\": \"Impact\", \"tactic_id\": \"TA0040\", \"technique\": \"Data Destruction\", \"technique_id\": \"T1485\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1485/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10877,7 +10894,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Privilege Escalation\", \"Initial Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1068: Exploitation for Privilege Escalation\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10898,7 +10916,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Defense Evasion\", \"Privilege Escalation\", \"Initial Access\", \"Persistence\", \"Credential Access\", \"Lateral Movement\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1505: Server Software Component\", \"T1134: Access Token Manipulation\", \"T1211: Exploitation for Defense Evasion\", \"T1110: Brute Force\", \"T1210: Exploitation of Remote Services\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Persistence\", \"tactic_id\": \"TA0003\", \"technique\": \"Server Software Component\", \"technique_id\": \"T1505\", \"color\": \"#9b59b6\", \"url\": \"https://attack.mitre.org/techniques/T1505/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Defense Evasion\", \"tactic_id\": \"TA0005\", \"technique\": \"Exploitation for Defense Evasion\", \"technique_id\": \"T1211\", \"color\": \"#1abc9c\", \"url\": \"https://attack.mitre.org/techniques/T1211/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}, {\"tactic\": \"Lateral Movement\", \"tactic_id\": \"TA0008\", \"technique\": \"Exploitation of Remote Services\", \"technique_id\": \"T1210\", \"color\": \"#16a085\", \"url\": \"https://attack.mitre.org/techniques/T1210/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Persistence\", \"tactic_id\": \"TA0003\", \"technique\": \"Server Software Component\", \"technique_id\": \"T1505\", \"color\": \"#9b59b6\", \"url\": \"https://attack.mitre.org/techniques/T1505/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Defense Evasion\", \"tactic_id\": \"TA0005\", \"technique\": \"Exploitation for Defense Evasion\", \"technique_id\": \"T1211\", \"color\": \"#1abc9c\", \"url\": \"https://attack.mitre.org/techniques/T1211/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}, {\"tactic\": \"Lateral Movement\", \"tactic_id\": \"TA0008\", \"technique\": \"Exploitation of Remote Services\", \"technique_id\": \"T1210\", \"color\": \"#16a085\", \"url\": \"https://attack.mitre.org/techniques/T1210/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10919,7 +10938,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Execution\", \"Initial Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10940,7 +10960,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Execution\"]",
    "mitre_techniques": "[\"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10961,7 +10982,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Execution\"]",
    "mitre_techniques": "[\"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -10982,7 +11004,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Collection\", \"Initial Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1005: Data from Local System\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Collection\", \"tactic_id\": \"TA0009\", \"technique\": \"Data from Local System\", \"technique_id\": \"T1005\", \"color\": \"#8e44ad\", \"url\": \"https://attack.mitre.org/techniques/T1005/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Collection\", \"tactic_id\": \"TA0009\", \"technique\": \"Data from Local System\", \"technique_id\": \"T1005\", \"color\": \"#8e44ad\", \"url\": \"https://attack.mitre.org/techniques/T1005/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11003,7 +11026,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Exfiltration\", \"Collection\", \"Execution\", \"Initial Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\", \"T1005: Data from Local System\", \"T1567: Exfiltration Over Web Service\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Collection\", \"tactic_id\": \"TA0009\", \"technique\": \"Data from Local System\", \"technique_id\": \"T1005\", \"color\": \"#8e44ad\", \"url\": \"https://attack.mitre.org/techniques/T1005/\"}, {\"tactic\": \"Exfiltration\", \"tactic_id\": \"TA0010\", \"technique\": \"Exfiltration Over Web Service\", \"technique_id\": \"T1567\", \"color\": \"#c0392b\", \"url\": \"https://attack.mitre.org/techniques/T1567/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Collection\", \"tactic_id\": \"TA0009\", \"technique\": \"Data from Local System\", \"technique_id\": \"T1005\", \"color\": \"#8e44ad\", \"url\": \"https://attack.mitre.org/techniques/T1005/\"}, {\"tactic\": \"Exfiltration\", \"tactic_id\": \"TA0010\", \"technique\": \"Exfiltration Over Web Service\", \"technique_id\": \"T1567\", \"color\": \"#c0392b\", \"url\": \"https://attack.mitre.org/techniques/T1567/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11024,7 +11048,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Exploitation\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\"]",
-   "mitre_mappings": "[{\"tactic\": \"Exploitation\", \"tactic_id\": \"TA0000\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Exploitation\", \"tactic_id\": \"TA0000\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11045,7 +11070,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Execution\", \"Initial Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1059: Command and Scripting Interpreter\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11066,7 +11092,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Exploitation\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\"]",
-   "mitre_mappings": "[{\"tactic\": \"Exploitation\", \"tactic_id\": \"TA0000\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Exploitation\", \"tactic_id\": \"TA0000\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11087,7 +11114,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Privilege Escalation\", \"Collection\", \"Exfiltration\"]",
    "mitre_techniques": "[\"T1068: Exploitation for Privilege Escalation\", \"T1005: Data from Local System\", \"T1567: Exfiltration Over Web Service\"]",
-   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}, {\"tactic\": \"Collection\", \"tactic_id\": \"TA0009\", \"technique\": \"Data from Local System\", \"technique_id\": \"T1005\", \"color\": \"#8e44ad\", \"url\": \"https://attack.mitre.org/techniques/T1005/\"}, {\"tactic\": \"Exfiltration\", \"tactic_id\": \"TA0010\", \"technique\": \"Exfiltration Over Web Service\", \"technique_id\": \"T1567\", \"color\": \"#c0392b\", \"url\": \"https://attack.mitre.org/techniques/T1567/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}, {\"tactic\": \"Collection\", \"tactic_id\": \"TA0009\", \"technique\": \"Data from Local System\", \"technique_id\": \"T1005\", \"color\": \"#8e44ad\", \"url\": \"https://attack.mitre.org/techniques/T1005/\"}, {\"tactic\": \"Exfiltration\", \"tactic_id\": \"TA0010\", \"technique\": \"Exfiltration Over Web Service\", \"technique_id\": \"T1567\", \"color\": \"#c0392b\", \"url\": \"https://attack.mitre.org/techniques/T1567/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11108,7 +11136,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Discovery\", \"Privilege Escalation\"]",
    "mitre_techniques": "[\"T1068: Exploitation for Privilege Escalation\", \"T1046: Network Service Discovery\"]",
-   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}, {\"tactic\": \"Discovery\", \"tactic_id\": \"TA0007\", \"technique\": \"Network Service Discovery\", \"technique_id\": \"T1046\", \"color\": \"#2ecc71\", \"url\": \"https://attack.mitre.org/techniques/T1046/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Exploitation for Privilege Escalation\", \"technique_id\": \"T1068\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1068/\"}, {\"tactic\": \"Discovery\", \"tactic_id\": \"TA0007\", \"technique\": \"Network Service Discovery\", \"technique_id\": \"T1046\", \"color\": \"#2ecc71\", \"url\": \"https://attack.mitre.org/techniques/T1046/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11129,7 +11158,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Exfiltration\", \"Initial Access\"]",
    "mitre_techniques": "[\"T1190: Exploit Public-Facing Application\", \"T1567: Exfiltration Over Web Service\"]",
-   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Exfiltration\", \"tactic_id\": \"TA0010\", \"technique\": \"Exfiltration Over Web Service\", \"technique_id\": \"T1567\", \"color\": \"#c0392b\", \"url\": \"https://attack.mitre.org/techniques/T1567/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Initial Access\", \"tactic_id\": \"TA0001\", \"technique\": \"Exploit Public-Facing Application\", \"technique_id\": \"T1190\", \"color\": \"#e74c3c\", \"url\": \"https://attack.mitre.org/techniques/T1190/\"}, {\"tactic\": \"Exfiltration\", \"tactic_id\": \"TA0010\", \"technique\": \"Exfiltration Over Web Service\", \"technique_id\": \"T1567\", \"color\": \"#c0392b\", \"url\": \"https://attack.mitre.org/techniques/T1567/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11150,7 +11180,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Credential Access\", \"Privilege Escalation\", \"Defense Evasion\"]",
    "mitre_techniques": "[\"T1134: Access Token Manipulation\", \"T1211: Exploitation for Defense Evasion\", \"T1110: Brute Force\"]",
-   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Defense Evasion\", \"tactic_id\": \"TA0005\", \"technique\": \"Exploitation for Defense Evasion\", \"technique_id\": \"T1211\", \"color\": \"#1abc9c\", \"url\": \"https://attack.mitre.org/techniques/T1211/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Defense Evasion\", \"tactic_id\": \"TA0005\", \"technique\": \"Exploitation for Defense Evasion\", \"technique_id\": \"T1211\", \"color\": \"#1abc9c\", \"url\": \"https://attack.mitre.org/techniques/T1211/\"}, {\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11171,7 +11202,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Discovery\", \"Command and Control\", \"Privilege Escalation\", \"Execution\"]",
    "mitre_techniques": "[\"T1059: Command and Scripting Interpreter\", \"T1203: Exploitation for Client Execution\", \"T1134: Access Token Manipulation\", \"T1046: Network Service Discovery\", \"T1071: Application Layer Protocol\"]",
-   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Exploitation for Client Execution\", \"technique_id\": \"T1203\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1203/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Discovery\", \"tactic_id\": \"TA0007\", \"technique\": \"Network Service Discovery\", \"technique_id\": \"T1046\", \"color\": \"#2ecc71\", \"url\": \"https://attack.mitre.org/techniques/T1046/\"}, {\"tactic\": \"Command and Control\", \"tactic_id\": \"TA0011\", \"technique\": \"Application Layer Protocol\", \"technique_id\": \"T1071\", \"color\": \"#d35400\", \"url\": \"https://attack.mitre.org/techniques/T1071/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Command and Scripting Interpreter\", \"technique_id\": \"T1059\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1059/\"}, {\"tactic\": \"Execution\", \"tactic_id\": \"TA0002\", \"technique\": \"Exploitation for Client Execution\", \"technique_id\": \"T1203\", \"color\": \"#e67e22\", \"url\": \"https://attack.mitre.org/techniques/T1203/\"}, {\"tactic\": \"Privilege Escalation\", \"tactic_id\": \"TA0004\", \"technique\": \"Access Token Manipulation\", \"technique_id\": \"T1134\", \"color\": \"#f39c12\", \"url\": \"https://attack.mitre.org/techniques/T1134/\"}, {\"tactic\": \"Discovery\", \"tactic_id\": \"TA0007\", \"technique\": \"Network Service Discovery\", \"technique_id\": \"T1046\", \"color\": \"#2ecc71\", \"url\": \"https://attack.mitre.org/techniques/T1046/\"}, {\"tactic\": \"Command and Control\", \"tactic_id\": \"TA0011\", \"technique\": \"Application Layer Protocol\", \"technique_id\": \"T1071\", \"color\": \"#d35400\", \"url\": \"https://attack.mitre.org/techniques/T1071/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",
@@ -11192,7 +11224,8 @@
    "ai_full_analysis": null,
    "mitre_tactics": "[\"Credential Access\"]",
    "mitre_techniques": "[\"T1110: Brute Force\"]",
-   "mitre_mappings": "[{\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}]"
+   "mitre_mappings": "[{\"tactic\": \"Credential Access\", \"tactic_id\": \"TA0006\", \"technique\": \"Brute Force\", \"technique_id\": \"T1110\", \"color\": \"#3498db\", \"url\": \"https://attack.mitre.org/techniques/T1110/\"}]",
+   "cvss_missing": true
   },
   {
    "source": "unknown",

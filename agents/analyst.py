@@ -2,8 +2,8 @@
 """
 Analyst Agent - AI-Powered Threat Intelligence
 ==============================================
-Uses local Ollama (qwen2.5:32b) to generate plain-English threat summaries,
-attack scenario analysis, and remediation recommendations for each CVE.
+Writes a plain-English summary, attack scenario and fix for each CVE, using
+Claude or a local Ollama model through agents/llm.py.
 """
 
 import requests
@@ -18,172 +18,97 @@ from rich.progress import Progress, SpinnerColumn, TextColumn
 console = Console()
 
 import settings
+from llm import LLMClient
 
-OLLAMA_URL = f"{settings.OLLAMA_URL}/api/generate"
-MODEL = settings.OLLAMA_MODEL
-FALLBACK_MODEL = "llama3.1:8b"  # Fast fallback
 
 DB_PATH = str(settings.DB_PATH)
 
 
+SYSTEM_PROMPT = (
+    "You are a security analyst writing for the owner of a small business who is not technical. "
+    "Use only the facts in the CVE record you are given. Do not invent product versions, patch "
+    "numbers, or attacker names. If the record does not say how to fix it, say to install the "
+    "vendor's latest update."
+)
+
+
 class AnalystAgent:
-    """AI-powered threat analyst using local LLM"""
+    """AI threat analyst (Claude, or a local model through Ollama)"""
 
-    def __init__(self, model=MODEL):
-        self.model = model
-        self.available = self._check_ollama()
+    def __init__(self, llm=None):
+        self.llm = llm or LLMClient()
+        self.available = self.llm.available
+        self.model = self.llm.model_name
+        if self.available:
+            console.print(f"[green]✓ AI analyst ready ({self.llm.provider}: {self.model})[/green]")
+        else:
+            console.print("[yellow]⚠️  No AI model available (set Anthropic credentials or start Ollama). "
+                          "Skipping AI summaries.[/yellow]")
 
-    def _check_ollama(self):
-        """Check if Ollama is running"""
-        try:
-            r = requests.get(f"{settings.OLLAMA_URL}/api/tags", timeout=3)
-            if r.status_code == 200:
-                models = [m['name'] for m in r.json().get('models', [])]
-                # Use fast reliable model by default; 32b needs manual override
-                if any(FALLBACK_MODEL in m for m in models):
-                    self.model = FALLBACK_MODEL
-                    console.print(f"[cyan]   Using {FALLBACK_MODEL} for fast analysis[/cyan]")
-                console.print(f"[green]✓ Ollama connected — using {self.model}[/green]")
-                return True
-        except Exception:
-            pass
-        console.print("[yellow]⚠️  Ollama not available — skipping AI analysis[/yellow]")
-        return False
+    def _prompt(self, threat: dict) -> str:
+        return f"""Explain this vulnerability for a small business owner.
+
+CVE ID: {threat.get('cve_id', 'Unknown')}
+Title: {threat.get('title', '')}
+CVSS score: {threat.get('cvss_score', 'unknown')} ({threat.get('severity', '')})
+Actively exploited (CISA KEV): {'yes' if threat.get('kev') or threat.get('exploit_available') else 'no'}
+Affects in their stack: {', '.join(threat.get('matched_products') or []) or 'not matched'}
+Description: {threat.get('description', 'No description available')}
+
+Reply with JSON only, with exactly these fields:
+{{
+  "plain_english": "2-3 sentences a non-technical owner understands",
+  "attack_scenario": "1-2 sentences on how an attacker would use it",
+  "affected_systems": "comma-separated list of affected system types",
+  "remediation": "1-2 sentences on what to do",
+  "threat_actor_interest": "High / Medium / Low"
+}}"""
 
     def analyze_threat(self, threat: dict) -> dict:
-        """Generate AI analysis for a single threat"""
+        """AI analysis for one CVE, or the rule-based fallback"""
         if not self.available:
             return self._basic_analysis(threat)
-
-        cve_id = threat.get('cve_id', 'Unknown')
-        title = threat.get('title', 'Unknown vulnerability')
-        description = threat.get('description', 'No description available')
-        cvss_score = threat.get('cvss_score', 5.0)
-        severity = threat.get('severity', 'Medium')
-        exploit_available = threat.get('exploit_available', False)
-
-        prompt = f"""You are a senior cybersecurity analyst. Analyze this vulnerability and provide a concise threat intelligence report.
-
-CVE ID: {cve_id}
-Title: {title}
-CVSS Score: {cvss_score} ({severity})
-Exploit Available: {exploit_available}
-Description: {description}
-
-Provide a JSON response with exactly these fields:
-{{
-  "plain_english": "2-3 sentence explanation a non-technical manager can understand",
-  "attack_scenario": "1-2 sentences describing how an attacker would exploit this",
-  "affected_systems": "comma-separated list of affected system types",
-  "remediation": "1-2 sentences on how to fix or mitigate this",
-  "priority": "Patch Immediately / Patch This Week / Monitor / Low Priority",
-  "threat_actor_interest": "High / Medium / Low"
-}}
-
-Respond with valid JSON only, no other text."""
-
-        try:
-            response = requests.post(
-                OLLAMA_URL,
-                json={
-                    "model": self.model,
-                    "prompt": prompt,
-                    "stream": False,
-                    "options": {
-                        "temperature": 0.2,
-                        "num_predict": 400,
-                    }
-                },
-                timeout=120
-            )
-            # If 32b times out or returns empty, fall back to llama
-            if response.status_code == 200 and not response.json().get('response', '').strip():
-                self.model = FALLBACK_MODEL
-                response = requests.post(
-                    OLLAMA_URL,
-                    json={"model": FALLBACK_MODEL, "prompt": prompt, "stream": False,
-                          "options": {"temperature": 0.2, "num_predict": 400}},
-                    timeout=60
-                )
-
-            if response.status_code == 200:
-                raw = response.json().get('response', '').strip()
-                # Extract JSON from response
-                start = raw.find('{')
-                end = raw.rfind('}') + 1
-                if start >= 0 and end > start:
+        raw = self.llm.generate(self._prompt(threat), system=SYSTEM_PROMPT, max_tokens=2000)
+        if raw:
+            start, end = raw.find('{'), raw.rfind('}') + 1
+            if start >= 0 and end > start:
+                try:
                     analysis = json.loads(raw[start:end])
                     analysis['ai_analyzed'] = True
-                    analysis['model_used'] = self.model
+                    analysis['model_used'] = f"{self.llm.provider}:{self.model}"
                     return analysis
-
-        except json.JSONDecodeError:
-            pass
-        except Exception as e:
-            console.print(f"[red]✗ AI analysis error for {cve_id}: {str(e)[:50]}[/red]")
-
+                except json.JSONDecodeError:
+                    pass
         return self._basic_analysis(threat)
 
     def _basic_analysis(self, threat: dict) -> dict:
-        """Fallback rule-based analysis when AI unavailable"""
-        score = threat.get('cvss_score', 5.0)
-        severity = threat.get('severity', 'Medium')
-        exploit = threat.get('exploit_available', False)
-
-        if score >= 9.0 or exploit:
-            priority = "Patch Immediately"
-            interest = "High"
-        elif score >= 7.0:
-            priority = "Patch This Week"
-            interest = "Medium"
-        elif score >= 4.0:
-            priority = "Monitor"
-            interest = "Low"
-        else:
-            priority = "Low Priority"
-            interest = "Low"
-
+        """Rule-based fallback. Leaves the summary empty, so reports show the CVE description."""
+        exploit = threat.get('kev') or threat.get('exploit_available')
         return {
-            "plain_english": f"A {severity.lower()} severity vulnerability with CVSS score {score}. {'An exploit is publicly available.' if exploit else 'No public exploit known.'}",
-            "attack_scenario": "Attacker could exploit this vulnerability to compromise affected systems.",
-            "affected_systems": "Systems running vulnerable software versions",
-            "remediation": "Apply vendor patches and security updates as soon as available.",
-            "priority": priority,
-            "threat_actor_interest": interest,
+            "plain_english": "",
+            "attack_scenario": "",
+            "affected_systems": "",
+            "remediation": "Install the vendor's latest security update.",
+            "threat_actor_interest": "High" if exploit else "Unknown",
             "ai_analyzed": False,
-            "model_used": "rule-based"
+            "model_used": "rule-based",
         }
 
     def analyze_batch(self, threats: list, limit: int = 20) -> list:
-        """Analyze a batch of threats"""
-        console.print(f"\n[yellow]🧠 AI Analyst processing {min(len(threats), limit)} threats...[/yellow]")
-        console.print(f"[cyan]   Model: {self.model}[/cyan]")
-
-        results = []
+        """Analyze up to `limit` threats. Only AI results are marked for saving."""
         to_analyze = threats[:limit]
-
-        with Progress(
-            SpinnerColumn(),
-            TextColumn("[progress.description]{task.description}"),
-            console=console
-        ) as progress:
-            task = progress.add_task("Analyzing...", total=len(to_analyze))
-
-            for threat in to_analyze:
-                cve_id = threat.get('cve_id', 'Unknown')
-                progress.update(task, description=f"Analyzing {cve_id}...")
-
-                analysis = self.analyze_threat(threat)
+        console.print(f"[yellow]🧠 AI Analyst processing {len(to_analyze)} threats ({self.model})...[/yellow]")
+        results = []
+        for threat in to_analyze:
+            analysis = self.analyze_threat(threat)
+            if analysis.get('ai_analyzed'):
                 threat['ai_analysis'] = analysis
                 threat['ai_summary'] = analysis.get('plain_english', '')
-                threat['priority'] = analysis.get('priority', 'Monitor')
-                threat['threat_actor_interest'] = analysis.get('threat_actor_interest', 'Low')
-                results.append(threat)
-
-                progress.advance(task)
-
-        ai_count = sum(1 for t in results if t.get('ai_analysis', {}).get('ai_analyzed', False))
-        console.print(f"[green]✓ Analysis complete — {ai_count}/{len(results)} analyzed by AI[/green]")
+                threat['remediation'] = analysis.get('remediation', '')
+                threat['threat_actor_interest'] = analysis.get('threat_actor_interest', '')
+            results.append(threat)
+        ai_count = sum(1 for t in results if t.get('ai_analysis', {}).get('ai_analyzed'))
+        console.print(f"[green]✓ Analysis complete: {ai_count}/{len(results)} analyzed by AI[/green]")
         return results
 
     def save_analysis_to_db(self, threats: list):
@@ -214,7 +139,7 @@ Respond with valid JSON only, no other text."""
                     WHERE cve_id = ?
                 """, (
                     threat.get('ai_summary', ''),
-                    threat.get('priority', ''),
+                    threat.get('priority_label') or threat.get('priority', ''),
                     threat.get('threat_actor_interest', ''),
                     json.dumps(threat.get('ai_analysis', {})),
                     threat.get('cve_id', '')

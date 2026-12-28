@@ -21,12 +21,12 @@ ENRICHMENT_COLUMNS = [
     'mitre_tactics', 'mitre_techniques', 'mitre_mappings',
 ]
 
-COLUMN_TYPES = {'kev': 'INTEGER', 'epss': 'REAL', 'epss_percentile': 'REAL', 'priority_score': 'REAL'}
+COLUMN_TYPES = {'kev': 'INTEGER', 'cvss_missing': 'INTEGER', 'epss': 'REAL', 'epss_percentile': 'REAL', 'priority_score': 'REAL'}
 
 # Fields from the Scout, Prioritizer and Watchdog that are stored when present.
 # Lists are stored as JSON text.
 EXTRA_FIELDS = [
-    'vendor', 'product', 'vuln_status', 'affected_cpes',
+    'vendor', 'product', 'vuln_status', 'affected_cpes', 'cvss_missing',
     'kev', 'kev_due_date', 'epss', 'epss_percentile',
     'priority_score', 'priority_label', 'matched_products', 'match_type',
 ]

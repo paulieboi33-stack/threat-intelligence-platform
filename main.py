@@ -6,12 +6,13 @@ Runs the agent pipeline:
 
     Scout (NVD + CISA KEV) -> Prioritizer (CVSS + KEV + EPSS) -> Database
     -> Watchdog (matches your tech stack) -> Analyst (local LLM)
-    -> MITRE Mapper -> Reporter -> Alerter
+    -> MITRE Mapper -> Reporter -> Briefer (one daily brief per business) -> Alerter
 
 Usage:
     python3 main.py            # live run against NVD and CISA KEV
     python3 main.py --demo     # offline run from the bundled CVE snapshot
-    python3 main.py --no-ai    # skip the local LLM step
+    python3 main.py --no-ai    # skip the AI step (Claude or Ollama)
+    python3 main.py --email-briefs   # also email each business its brief
 """
 
 import argparse
@@ -33,6 +34,8 @@ from analyst import AnalystAgent
 from alerter import run_alerts
 from mitre_mapper import MitreMapper
 from prioritizer import prioritize
+import briefer
+from alerter import send_brief_email
 from reporter import ReporterAgent
 from watchdog import WatchdogAgent
 from data.persistence import ThreatDatabase
@@ -64,6 +67,7 @@ class ThreatIntelPipeline:
         settings.ensure_dirs()
         self.api = ThreatAPI()
         self.db = ThreatDatabase(db_path)
+        self.use_ai = use_ai
         self.analyst = AnalystAgent() if use_ai else None
         self.mitre = MitreMapper()
         self.watchdog = WatchdogAgent()
@@ -85,10 +89,12 @@ class ThreatIntelPipeline:
         """Add AI summaries where the local LLM is available, patch list first."""
         if self.analyst and self.analyst.available:
             # Only send CVEs that don't have a full AI analysis yet
-            first = {t["cve_id"] for t in patch_list}
-            ordered = sorted(threats, key=lambda t: t["cve_id"] not in first)
-            todo = [t for t in ordered if not t.get("ai_full_analysis")]
-            enriched = self.analyst.analyze_batch(todo, limit=20)
+            rank = {}
+            for i, t in enumerate(patch_list):
+                rank.setdefault(t["cve_id"], i)
+            ordered = sorted(threats, key=lambda t: rank.get(t["cve_id"], len(rank)))
+            todo = [t for t in ordered if not t.get("ai_full_analysis") and not t.get("ai_summary")]
+            enriched = self.analyst.analyze_batch(todo, limit=settings.AI_SUMMARY_LIMIT)
             by_id = {t["cve_id"]: t for t in enriched}
             self.analyst.save_analysis_to_db(enriched)
             return [by_id.get(t["cve_id"], t) for t in threats]
@@ -96,7 +102,24 @@ class ThreatIntelPipeline:
         # No LLM: reports fall back to the CVE description
         return threats
 
-    def run_pipeline(self, demo=False):
+    def make_briefs(self, threats, profiles, email=False):
+        """One brief per business profile. Returns the saved file paths."""
+        from llm import LLMClient
+        llm = self.analyst.llm if self.analyst else LLMClient(provider="none")
+        saved = []
+        for profile in profiles:
+            copies = [dict(t) for t in threats]          # matching writes onto each threat
+            plist = WatchdogAgent(org_profile=profile).patch_list(copies)
+            brief = briefer.build_brief(plist, profile, len(threats), llm=llm)
+            paths = briefer.save_brief(brief)
+            saved.append(paths)
+            console.print(f"[green]✓ Brief for {brief['org_name']}: {brief['headline']} → {paths['html']}[/green]")
+            if email:
+                send_brief_email(brief, briefer.render_markdown(brief), briefer.render_html(brief),
+                                 to=profile.get("email") or None)
+        return saved
+
+    def run_pipeline(self, demo=False, email_briefs=False):
         console.print(Panel(
             "Scout → Prioritizer → Database → Watchdog → Analyst → MITRE → Reporter → Alerter",
             title="🛡️ Patch Watch pipeline",
@@ -128,7 +151,15 @@ class ThreatIntelPipeline:
                                                 "match_type": t.get("match_type", "none")})
 
         console.print("\n[blue]🧠 Phase 5: AI analysis[/blue]")
-        threats = self.analyze(threats, patch_list)
+        # Spend the AI budget on what businesses will read first: every profile's urgent items
+        profiles = briefer.load_profiles()
+        urgent = list(patch_list)
+        for profile in profiles:
+            for t in WatchdogAgent(org_profile=profile).patch_list([dict(x) for x in threats]):
+                if t.get("priority_label") in ("Patch now", "Patch this week"):
+                    urgent.append(t)
+        urgent.sort(key=lambda t: -(t.get("priority_score") or 0))
+        threats = self.analyze(threats, urgent)
         summaries = {t["cve_id"]: t.get("ai_summary") for t in threats}
         for t in patch_list:
             t["ai_summary"] = summaries.get(t["cve_id"]) or t.get("ai_summary")
@@ -145,11 +176,14 @@ class ThreatIntelPipeline:
         self.reporter.generate_markdown_report(threats, patch_list, profile)
         self.patch_list = patch_list
 
-        console.print("\n[blue]🗑️  Phase 8: Retention[/blue]")
+        console.print("\n[blue]📰 Phase 8: Daily briefs[/blue]")
+        self.briefs = self.make_briefs(threats, profiles, email=email_briefs or settings.BRIEF_EMAIL)
+
+        console.print("\n[blue]🗑️  Phase 9: Retention[/blue]")
         removed = self.db.cleanup_old_data(days_to_keep=settings.RETENTION_DAYS)
         console.print(f"[green]✓ Removed {removed} threats older than {settings.RETENTION_DAYS} days[/green]")
 
-        console.print("\n[blue]📧 Phase 9: Alerts[/blue]")
+        console.print("\n[blue]📧 Phase 10: Alerts[/blue]")
         alerted = run_alerts()
         console.print(f"[green]✓ {alerted} new 'Patch now' CVE(s) in your stack found for alerting[/green]")
 
@@ -160,11 +194,12 @@ class ThreatIntelPipeline:
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Run the Patch Watch agent pipeline")
     parser.add_argument("--demo", action="store_true", help="use the bundled CVE snapshot instead of live feeds")
-    parser.add_argument("--no-ai", action="store_true", help="skip the local LLM analysis step")
+    parser.add_argument("--no-ai", action="store_true", help="skip the AI step (Claude or Ollama)")
+    parser.add_argument("--email-briefs", action="store_true", help="email each business its daily brief")
     args = parser.parse_args(argv)
 
     pipeline = ThreatIntelPipeline(use_ai=not args.no_ai)
-    pipeline.run_pipeline(demo=args.demo)
+    pipeline.run_pipeline(demo=args.demo, email_briefs=args.email_briefs)
 
 
 if __name__ == "__main__":

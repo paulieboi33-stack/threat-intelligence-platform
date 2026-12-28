@@ -180,6 +180,31 @@ def send_alert_email(threats):
         return False
 
 
+def send_brief_email(brief, markdown_text, html_text, to=None):
+    """Email one business its daily brief. Returns True when sent."""
+    to = to or settings.ALERT_EMAIL_TO
+    if not (settings.SMTP_HOST and settings.SMTP_FROM and to):
+        console.print(f"[yellow]⚠️  Brief email for {brief['org_name']} skipped: SMTP or recipient not set[/yellow]")
+        return False
+    msg = EmailMessage()
+    msg["Subject"] = f"{brief['headline']} ({brief['org_name']}, {brief['date']})"
+    msg["From"] = settings.SMTP_FROM
+    msg["To"] = to
+    msg.set_content(markdown_text)
+    msg.add_alternative(html_text, subtype="html")
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=30) as smtp:
+            smtp.starttls()
+            if settings.SMTP_USER:
+                smtp.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            smtp.send_message(msg)
+        console.print(f"[green]✅ Brief emailed to {to}[/green]")
+        return True
+    except Exception as e:
+        console.print(f"[red]✗ Brief email error: {str(e)[:150]}[/red]")
+        return False
+
+
 def run_alerts():
     """Main alert runner — check for new criticals and send email"""
     console.print("\n[yellow]📧 Alerter Agent — Checking for critical threats...[/yellow]")

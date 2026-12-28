@@ -34,6 +34,8 @@ from reporter import ReporterAgent  # noqa: E402
 from scout import ScoutAgent  # noqa: E402
 from watchdog import WatchdogAgent  # noqa: E402
 from data.persistence import ThreatDatabase  # noqa: E402
+import briefer  # noqa: E402
+import llm  # noqa: E402
 
 
 def fake_response(status=200, payload=None):
@@ -181,8 +183,8 @@ class TestDatabase(TempDirTestCase):
 class TestAnalyst(TempDirTestCase):
     def test_saves_priority_on_a_fresh_database(self):
         ThreatDatabase(self.db_path).save_threat({"cve_id": "CVE-2026-0001", "title": "t"})
-        with mock.patch("analyst.requests.get", side_effect=ConnectionError):
-            agent = analyst.AnalystAgent()
+        from llm import LLMClient
+        agent = analyst.AnalystAgent(llm=LLMClient(provider="none"))
         self.assertFalse(agent.available)
         agent.save_analysis_to_db([{
             "cve_id": "CVE-2026-0001", "ai_summary": "s", "priority": "Patch Immediately",
@@ -370,6 +372,115 @@ class TestPatchList(TempDirTestCase):
         self.assertNotIn("{{", html)
 
 
+class FakeLLM:
+    """Stands in for LLMClient in tests."""
+    provider, model_name = "fake", "fake-model"
+
+    def __init__(self, reply):
+        self.reply, self.calls = reply, []
+
+    @property
+    def available(self):
+        return True
+
+    def generate(self, prompt, system=None, max_tokens=2000):
+        self.calls.append((prompt, system))
+        return self.reply
+
+
+class TestLLMClient(unittest.TestCase):
+    def test_auto_falls_back_to_none(self):
+        with mock.patch.dict(os.environ, {}, clear=True), \
+             mock.patch("llm.requests.get", side_effect=ConnectionError):
+            self.assertEqual(llm.LLMClient(provider="auto").provider, "none")
+
+    def test_auto_prefers_claude_when_credentials_set(self):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test"}, clear=True):
+            self.assertEqual(llm.LLMClient(provider="auto").provider, "anthropic")
+
+    def _fake_anthropic(self, stop_reason="end_turn", text="Hello"):
+        block = mock.Mock(type="text", text=text)
+        response = mock.Mock(stop_reason=stop_reason, content=[block])
+        client = mock.Mock()
+        client.beta.messages.create.return_value = response
+        return client
+
+    def test_claude_call_shape_and_text(self):
+        fake = self._fake_anthropic()
+        with mock.patch("anthropic.Anthropic", return_value=fake):
+            text = llm.LLMClient(provider="anthropic").generate("hi", system="sys")
+        self.assertEqual(text, "Hello")
+        kwargs = fake.beta.messages.create.call_args.kwargs
+        self.assertEqual(kwargs["model"], settings.ANTHROPIC_MODEL)
+        self.assertEqual(kwargs["fallbacks"], "default")
+        self.assertEqual(kwargs["system"], "sys")
+
+    def test_claude_refusal_returns_none(self):
+        fake = self._fake_anthropic(stop_reason="refusal")
+        with mock.patch("anthropic.Anthropic", return_value=fake):
+            self.assertIsNone(llm.LLMClient(provider="anthropic").generate("hi"))
+
+    def test_errors_never_raise(self):
+        with mock.patch("anthropic.Anthropic", side_effect=RuntimeError("no network")):
+            self.assertIsNone(llm.LLMClient(provider="anthropic").generate("hi"))
+
+
+class TestAnalystWithLLM(unittest.TestCase):
+    def test_parses_json_reply(self):
+        reply = '{"plain_english": "Update now.", "attack_scenario": "a", "affected_systems": "b", ' \
+                '"remediation": "Install the update.", "threat_actor_interest": "High"}'
+        agent = analyst.AnalystAgent(llm=FakeLLM(reply))
+        out = agent.analyze_batch([{"cve_id": "CVE-2026-0001", "description": "d"}])
+        self.assertEqual(out[0]["ai_summary"], "Update now.")
+        self.assertEqual(out[0]["remediation"], "Install the update.")
+
+    def test_bad_reply_leaves_summary_empty(self):
+        agent = analyst.AnalystAgent(llm=FakeLLM("not json"))
+        out = agent.analyze_batch([{"cve_id": "CVE-2026-0001", "description": "d"}])
+        self.assertNotIn("ai_summary", out[0])
+
+
+class TestBriefer(TempDirTestCase):
+    def patch_list(self):
+        threats = prioritize([
+            {"cve_id": "CVE-2026-0001", "cvss_score": 9.0, "cvss_missing": True, "kev": True,
+             "description": "Windows flaw", "vendor": "Microsoft", "product": "Windows"},
+            {"cve_id": "CVE-2026-0002", "cvss_score": 7.0, "description": "WordPress plugin flaw"},
+            {"cve_id": "CVE-2026-0003", "cvss_score": 3.0, "description": "WordPress minor issue"},
+        ], {})
+        profile = {"org_name": "Test Bakery", "tech_stack": ["WordPress", "Microsoft Windows"]}
+        return WatchdogAgent(org_profile=profile).patch_list(threats), profile
+
+    def test_brief_without_ai(self):
+        plist, profile = self.patch_list()
+        b = briefer.build_brief(plist, profile, 50, llm=llm.LLMClient(provider="none"))
+        self.assertEqual(b["headline"], "1 update to install today")
+        self.assertEqual([i["cve_id"] for i in b["items"]], ["CVE-2026-0001", "CVE-2026-0002"])
+        self.assertEqual(b["later_count"], 1)
+        self.assertEqual(b["intro_written_by"], "template")
+        self.assertIn("50 new vulnerabilities", b["intro"])
+        # placeholder CVSS from the KEV feed must not be shown as a rating
+        self.assertNotIn("Rated", b["items"][0]["why"])
+        self.assertIn("actively exploited", b["items"][0]["why"])
+        self.assertIn("WordPress plugin", b["items"][1]["action"])
+
+    def test_brief_with_ai_intro_and_files(self):
+        plist, profile = self.patch_list()
+        fake = FakeLLM("One Windows update needs installing today.")
+        b = briefer.build_brief(plist, profile, 50, llm=fake)
+        self.assertEqual(b["intro"], "One Windows update needs installing today.")
+        self.assertIn('"patch_today": 1', fake.calls[0][0])
+        paths = briefer.save_brief(b)
+        html = Path(paths["html"]).read_text()
+        self.assertIn("CVE-2026-0001", html)
+        self.assertNotIn("{{", html)
+        self.assertTrue(Path(paths["md"]).read_text().startswith("# 1 update to install today"))
+
+    def test_quiet_day(self):
+        b = briefer.build_brief([], {"org_name": "X", "tech_stack": []}, 10, llm=llm.LLMClient(provider="none"))
+        self.assertEqual(b["headline"], "Nothing in your stack needs patching right now")
+
+
 class TestPipelineDemo(TempDirTestCase):
     def test_demo_run_end_to_end_offline(self):
         import main
@@ -382,6 +493,9 @@ class TestPipelineDemo(TempDirTestCase):
         self.assertEqual(total, len(threats))
         self.assertGreater(mapped, 0)
         self.assertTrue((settings.OUTPUT_DIR / "report.html").is_file())
+        self.assertEqual(len(pipeline.briefs), len(briefer.load_profiles()))
+        for paths in pipeline.briefs:
+            self.assertTrue(Path(paths["html"]).is_file())
 
 
 if __name__ == "__main__":

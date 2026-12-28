@@ -39,9 +39,14 @@ CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_v
 NVD_API_KEY = os.getenv("NVD_API_KEY", "")
 HTTP_TIMEOUT = int(os.getenv("PW_HTTP_TIMEOUT", "30"))
 
-# AI analyst (local Ollama by default)
+# AI (Analyst summaries and the daily brief)
+# auto: Claude if Anthropic credentials are set, else Ollama if running, else none
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "auto")
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-6")
+ANTHROPIC_EFFORT = os.getenv("ANTHROPIC_EFFORT", "low")   # low | medium | high
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1:8b")
+AI_SUMMARY_LIMIT = int(os.getenv("PW_AI_SUMMARY_LIMIT", "20"))   # CVEs summarized per run
 
 # Email alerts (off unless SMTP settings are present)
 ALERT_EMAIL_TO = os.getenv("ALERT_EMAIL_TO", "")
@@ -50,6 +55,10 @@ SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
 SMTP_USER = os.getenv("SMTP_USER", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USER)
+
+# Daily brief
+BRIEF_EMAIL = os.getenv("PW_BRIEF_EMAIL", "false").lower() in ("1", "true", "yes")
+PROFILES_DIR = DATA_DIR / "profiles"
 
 # Data retention
 RETENTION_DAYS = int(os.getenv("PW_RETENTION_DAYS", "90"))

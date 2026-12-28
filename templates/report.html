@@ -49,7 +49,7 @@
         <td><a href="https://nvd.nist.gov/vuln/detail/{{ t.cve_id }}">{{ t.cve_id }}</a></td>
         <td>{{ (t.matched_products or []) | join(", ") }}</td>
         <td>
-          CVSS {{ t.cvss_score }} {{ t.severity }}
+          {% if t.cvss_missing %}No CVSS score yet{% else %}CVSS {{ t.cvss_score }} {{ t.severity }}{% endif %}
           {% if t.kev %} · <span class="kev">actively exploited</span>{% endif %}
           {% if t.get('epss') is not none %} · {{ "%.1f" | format(t.epss * 100) }}% chance of exploit in 30 days{% endif %}
           {% if t.kev_due_date %}<br>CISA fix-by date: {{ t.kev_due_date }}{% endif %}

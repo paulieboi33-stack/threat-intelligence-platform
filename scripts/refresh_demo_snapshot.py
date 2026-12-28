@@ -23,7 +23,7 @@ import settings  # noqa: E402
 from api_integration import ThreatAPI  # noqa: E402
 from prioritizer import prioritize  # noqa: E402
 
-KEEP = ["source", "cve_id", "title", "description", "cvss_score", "severity", "exploit_available",
+KEEP = ["source", "cve_id", "title", "description", "cvss_score", "cvss_missing", "severity", "exploit_available",
         "published", "modified", "vuln_status", "affected_cpes", "kev", "kev_due_date", "vendor",
         "product", "epss", "epss_percentile", "ai_summary"]
 

@@ -87,7 +87,7 @@ class ReporterAgent:
             lines += [
                 f"### {t['cve_id']}: {t.get('priority_label', 'Unrated')} (score {t.get('priority_score', '-')})",
                 f"- Affects: {', '.join(t.get('matched_products') or [])}",
-                f"- CVSS {t.get('cvss_score')} {t.get('severity')}"
+                ("- No CVSS score yet" if t.get('cvss_missing') else f"- CVSS {t.get('cvss_score')} {t.get('severity')}")
                 + (" · actively exploited (CISA KEV)" if t.get('kev') else "")
                 + (f" · EPSS {t['epss']:.1%}" if t.get('epss') is not None else ""),
             ]

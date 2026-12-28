@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ b.headline }}</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f5f7fb; color: #1f2937; }
+  .wrap { max-width: 680px; margin: 0 auto; padding: 28px 20px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .muted { color: #6b7280; font-size: 14px; }
+  .intro { font-size: 16px; line-height: 1.5; margin: 18px 0 22px; }
+  .item { background: #fff; border-radius: 10px; padding: 16px 18px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .item h2 { font-size: 17px; margin: 0 0 6px; }
+  .label { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-right: 6px; }
+  .l-now { background: #fde2e1; color: #b42318; }
+  .l-week { background: #feefc7; color: #b54708; }
+  .row { margin-top: 8px; font-size: 14px; line-height: 1.45; }
+  .row b { display: inline-block; min-width: 92px; }
+  a { color: #3538cd; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>{{ b.headline }}</h1>
+  <div class="muted">{{ b.org_name }} · {{ b.date }}</div>
+  <p class="intro">{{ b.intro }}</p>
+
+  {% for item in b["items"] %}
+  <div class="item">
+    <h2><span class="label {{ 'l-now' if item.label == 'Patch now' else 'l-week' }}">{{ item.label }}</span>{{ item.products | join(", ") }}</h2>
+    <div class="muted"><a href="{{ item.link }}">{{ item.cve_id }}</a> · {{ item.when }}</div>
+    <div class="row">{{ item.summary }}</div>
+    <div class="row"><b>Why</b>{{ item.why }}</div>
+    <div class="row"><b>What to do</b>{{ item.action }}</div>
+    {% if item.kev_due_date %}<div class="row"><b>CISA date</b>Federal agencies must fix this by {{ item.kev_due_date }}</div>{% endif %}
+  </div>
+  {% endfor %}
+
+  {% if b.later_count %}<p class="muted">{{ b.later_count }} lower-priority items can wait. They're in your full patch report.</p>{% endif %}
+  <p class="muted">Sources: NIST National Vulnerability Database, CISA Known Exploited Vulnerabilities, FIRST.org EPSS.</p>
+</div>
+</body>
+</html>

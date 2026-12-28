@@ -219,6 +219,29 @@ def get_threat(cve_id):
         return jsonify({"error": str(e)}), 500
 
 
+@app.route('/api/briefs')
+def list_briefs():
+    """Latest daily brief for each business"""
+    folder = settings.OUTPUT_DIR / "briefs"
+    briefs = []
+    for path in sorted(folder.glob("*-latest.json")) if folder.is_dir() else []:
+        b = json.loads(path.read_text())
+        briefs.append({"slug": b["slug"], "org_name": b["org_name"], "date": b["date"], "headline": b["headline"]})
+    return jsonify({"count": len(briefs), "briefs": briefs})
+
+
+@app.route('/api/briefs/<slug>')
+def get_brief(slug):
+    """One business's latest daily brief"""
+    import re
+    if not re.fullmatch(r"[a-z0-9-]+", slug):
+        return jsonify({"error": "bad slug"}), 400
+    path = settings.OUTPUT_DIR / "briefs" / f"{slug}-latest.json"
+    if not path.exists():
+        return jsonify({"error": "no brief yet for this business"}), 404
+    return jsonify(json.loads(path.read_text()))
+
+
 @app.route('/api/patch-list')
 def get_patch_list():
     """CVEs that affect your tech stack, most urgent first"""
@@ -421,6 +444,7 @@ if __name__ == '__main__':
     print("  GET  /api/status      — Platform stats")
     print("  GET  /api/threats     — All threats")
     print("  GET  /api/patch-list  — Your patch list")
+    print("  GET  /api/briefs      — Latest daily brief per business")
     print("  GET  /api/critical    — Critical only")
     print("  GET  /api/mitre       — ATT&CK mapping")
     print("  POST /api/run         — Trigger collection")

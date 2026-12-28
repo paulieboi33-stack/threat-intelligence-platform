@@ -18,3 +18,4 @@ venv/
 .env
 API_KEYS.md
 *.log
+outputs/briefs/
