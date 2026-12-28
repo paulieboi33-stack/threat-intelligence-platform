@@ -37,30 +37,24 @@ def save_alert_state(state):
 
 
 def get_new_critical_threats(state):
-    """Get Critical threats not yet alerted on"""
+    """'Patch now' CVEs that affect our stack and haven't been alerted on yet"""
     already_alerted = set(state.get("alerted_cves", []))
 
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    cursor = conn.cursor()
-
-    # Get critical threats from last 24 hours that we haven't alerted on
     since = (datetime.now() - timedelta(hours=24)).isoformat()
-    cursor.execute("""
-        SELECT cve_id, title, description, cvss_score, severity,
-               ai_summary, priority, threat_actor_interest, collected_at
+    rows = conn.execute("""
+        SELECT cve_id, title, description, cvss_score, severity, ai_summary,
+               priority_label, priority_score, matched_products, kev_due_date, collected_at
         FROM threats
-        WHERE severity = 'Critical'
-        AND collected_at >= ?
-        ORDER BY cvss_score DESC
-    """, (since,))
-
-    threats = [dict(r) for r in cursor.fetchall()]
+        WHERE priority_label = 'Patch now'
+          AND matched_products IS NOT NULL AND matched_products NOT IN ('', '[]')
+          AND collected_at >= ?
+        ORDER BY priority_score DESC
+    """, (since,)).fetchall()
     conn.close()
 
-    # Filter out already alerted
-    new_threats = [t for t in threats if t['cve_id'] not in already_alerted]
-    return new_threats
+    return [dict(r) for r in rows if r['cve_id'] not in already_alerted]
 
 
 def build_email_body(threats):
@@ -72,7 +66,7 @@ def build_email_body(threats):
     for t in threats[:10]:  # Cap at 10 per email
         title = t.get('title') or t.get('description', '')[:80]
         ai_summary = t.get('ai_summary', '')
-        priority = t.get('priority', 'Unknown')
+        priority = t.get('priority_label') or t.get('priority') or 'Unknown'
 
         threat_rows += f"""
         <tr>

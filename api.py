@@ -219,6 +219,34 @@ def get_threat(cve_id):
         return jsonify({"error": str(e)}), 500
 
 
+@app.route('/api/patch-list')
+def get_patch_list():
+    """CVEs that affect your tech stack, most urgent first"""
+    try:
+        conn = get_db()
+        rows = conn.execute("""
+            SELECT cve_id, title, cvss_score, severity, kev, kev_due_date, epss,
+                   priority_score, priority_label, matched_products, match_type, ai_summary
+            FROM threats
+            WHERE matched_products IS NOT NULL AND matched_products NOT IN ('', '[]')
+            ORDER BY CASE priority_label
+                       WHEN 'Patch now' THEN 0 WHEN 'Patch this week' THEN 1
+                       WHEN 'Plan to patch' THEN 2 ELSE 3 END,
+                     priority_score DESC
+            LIMIT ?
+        """, (int(request.args.get('limit', 50)),)).fetchall()
+        conn.close()
+        items = []
+        for r in rows:
+            item = dict(r)
+            item['matched_products'] = json.loads(item['matched_products'] or '[]')
+            item['kev'] = bool(item['kev'])
+            items.append(item)
+        return jsonify({"count": len(items), "patch_list": items})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route('/api/critical')
 def get_critical():
     """Get critical threats only — quick endpoint for phone alerts"""
@@ -392,6 +420,7 @@ if __name__ == '__main__':
     print("\nEndpoints:")
     print("  GET  /api/status      — Platform stats")
     print("  GET  /api/threats     — All threats")
+    print("  GET  /api/patch-list  — Your patch list")
     print("  GET  /api/critical    — Critical only")
     print("  GET  /api/mitre       — ATT&CK mapping")
     print("  POST /api/run         — Trigger collection")

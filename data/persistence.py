@@ -21,6 +21,16 @@ ENRICHMENT_COLUMNS = [
     'mitre_tactics', 'mitre_techniques', 'mitre_mappings',
 ]
 
+COLUMN_TYPES = {'kev': 'INTEGER', 'epss': 'REAL', 'epss_percentile': 'REAL', 'priority_score': 'REAL'}
+
+# Fields from the Scout, Prioritizer and Watchdog that are stored when present.
+# Lists are stored as JSON text.
+EXTRA_FIELDS = [
+    'vendor', 'product', 'vuln_status', 'affected_cpes',
+    'kev', 'kev_due_date', 'epss', 'epss_percentile',
+    'priority_score', 'priority_label', 'matched_products', 'match_type',
+]
+
 class ThreatDatabase:
     """SQLite database for threat intelligence storage"""
     
@@ -59,9 +69,9 @@ class ThreatDatabase:
         # Columns added by the Analyst and MITRE agents. Each one is added on
         # its own, so an older database gets whatever it is missing.
         existing = {row[1] for row in cursor.execute("PRAGMA table_info(threats)")}
-        for col in ENRICHMENT_COLUMNS:
+        for col in ENRICHMENT_COLUMNS + EXTRA_FIELDS:
             if col not in existing:
-                cursor.execute(f"ALTER TABLE threats ADD COLUMN {col} TEXT")
+                cursor.execute(f"ALTER TABLE threats ADD COLUMN {col} {COLUMN_TYPES.get(col, 'TEXT')}")
         
         # Processing log
         cursor.execute('''
@@ -138,7 +148,11 @@ class ThreatDatabase:
                 datetime.now().isoformat(),
                 1
             ))
-            
+
+            extras = {k: threat[k] for k in EXTRA_FIELDS if threat.get(k) is not None}
+            if extras:
+                self._update_fields(cursor, threat.get('cve_id'), extras)
+
             conn.commit()
             conn.close()
             
@@ -147,6 +161,24 @@ class ThreatDatabase:
             console.print(f"[red]✗ Error saving threat: {str(e)}[/red]")
             return False
     
+    @staticmethod
+    def _update_fields(cursor, cve_id, fields):
+        cols = [k for k in fields if k in EXTRA_FIELDS]
+        if not cols:
+            return
+        values = [json.dumps(fields[k]) if isinstance(fields[k], (list, dict)) else fields[k] for k in cols]
+        cursor.execute(
+            f"UPDATE threats SET {', '.join(c + ' = ?' for c in cols)} WHERE cve_id = ?",
+            values + [cve_id],
+        )
+
+    def update_fields(self, cve_id, fields):
+        """Store Prioritizer or Watchdog results for one CVE."""
+        conn = sqlite3.connect(self.db_path)
+        self._update_fields(conn.cursor(), cve_id, fields)
+        conn.commit()
+        conn.close()
+
     def save_threat_batch(self, threats, source):
         """Save batch of threats to database"""
         console.print(f"[yellow]💾 Saving {len(threats)} threats to database...[/yellow]")
@@ -216,42 +248,30 @@ class ThreatDatabase:
                 pass
     
     def get_all_threats(self):
-        """Get all threats from database"""
+        """Get all threats from database, highest CVSS first"""
         try:
             conn = sqlite3.connect(self.db_path)
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT * FROM threats ORDER BY cvss_score DESC
-            ''')
-            
-            threats = []
-            for row in cursor.fetchall():
-                threat = {
-                    'id': row[0],
-                    'source': row[1],
-                    'cve_id': row[2],
-                    'title': row[3],
-                    'description': row[4],
-                    'cvss_score': row[5],
-                    'severity': row[6],
-                    'exploit_available': bool(row[7]),
-                    'published_date': row[8],
-                    'modified_date': row[9],
-                    'ai_summary': row[10],
-                    'tactic': row[11],
-                    'collected_at': row[12],
-                    'processed': bool(row[13])
-                }
-                threats.append(threat)
-            
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute("SELECT * FROM threats ORDER BY cvss_score DESC").fetchall()
             conn.close()
-            return threats
-            
         except Exception as e:
             console.print(f"[red]✗ Error retrieving threats: {str(e)}[/red]")
             return []
-    
+
+        threats = []
+        for row in rows:
+            threat = dict(row)
+            threat['exploit_available'] = bool(threat.get('exploit_available'))
+            threat['processed'] = bool(threat.get('processed'))
+            for key in ('affected_cpes', 'matched_products', 'mitre_tactics', 'mitre_techniques', 'mitre_mappings'):
+                if isinstance(threat.get(key), str):
+                    try:
+                        threat[key] = json.loads(threat[key])
+                    except json.JSONDecodeError:
+                        pass
+            threats.append(threat)
+        return threats
+
     def get_critical_threats(self, limit=10):
         """Get critical threats"""
         try:

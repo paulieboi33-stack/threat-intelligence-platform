@@ -4,8 +4,9 @@ Patch Watch - Main Orchestrator
 ===============================
 Runs the agent pipeline:
 
-    Scout (NVD + CISA KEV) -> Database -> Analyst (local LLM) -> MITRE Mapper
-    -> Watchdog (matches your tech stack) -> Reporter -> Alerter
+    Scout (NVD + CISA KEV) -> Prioritizer (CVSS + KEV + EPSS) -> Database
+    -> Watchdog (matches your tech stack) -> Analyst (local LLM)
+    -> MITRE Mapper -> Reporter -> Alerter
 
 Usage:
     python3 main.py            # live run against NVD and CISA KEV
@@ -31,6 +32,7 @@ from api_integration import ThreatAPI
 from analyst import AnalystAgent
 from alerter import run_alerts
 from mitre_mapper import MitreMapper
+from prioritizer import prioritize
 from reporter import ReporterAgent
 from watchdog import WatchdogAgent
 from data.persistence import ThreatDatabase
@@ -45,6 +47,13 @@ def load_demo_snapshot(path=None):
         threats = json.load(f)["threats"]
     for t in threats:
         t["exploit_available"] = bool(t.get("exploit_available"))
+        if isinstance(t.get("epss"), str):
+            t["epss"] = float(t["epss"])
+        # In this snapshot, exploit_available came only from the CISA KEV feed
+        t["kev"] = bool(t.get("kev", t["exploit_available"]))
+        for key in ("affected_cpes", "matched_products"):
+            if isinstance(t.get(key), str):
+                t[key] = json.loads(t[key])
     return threats
 
 
@@ -72,24 +81,24 @@ class ThreatIntelPipeline:
             threats = load_demo_snapshot()
         return threats
 
-    def analyze(self, threats):
-        """Add AI summaries where the local LLM is available."""
+    def analyze(self, threats, patch_list=()):
+        """Add AI summaries where the local LLM is available, patch list first."""
         if self.analyst and self.analyst.available:
             # Only send CVEs that don't have a full AI analysis yet
-            todo = [t for t in threats if not t.get("ai_full_analysis")]
+            first = {t["cve_id"] for t in patch_list}
+            ordered = sorted(threats, key=lambda t: t["cve_id"] not in first)
+            todo = [t for t in ordered if not t.get("ai_full_analysis")]
             enriched = self.analyst.analyze_batch(todo, limit=20)
             by_id = {t["cve_id"]: t for t in enriched}
             self.analyst.save_analysis_to_db(enriched)
             return [by_id.get(t["cve_id"], t) for t in threats]
 
-        for t in threats:
-            if not t.get("ai_summary"):
-                t["ai_summary"] = f"CVSS {t.get('cvss_score', 'N/A')} {t.get('severity', '')} vulnerability."
+        # No LLM: reports fall back to the CVE description
         return threats
 
     def run_pipeline(self, demo=False):
         console.print(Panel(
-            "Scout → Database → Analyst → MITRE → Watchdog → Reporter → Alerter",
+            "Scout → Prioritizer → Database → Watchdog → Analyst → MITRE → Reporter → Alerter",
             title="🛡️ Patch Watch pipeline",
             border_style="blue",
         ))
@@ -98,33 +107,51 @@ class ThreatIntelPipeline:
         threats = self.collect(demo=demo)
         console.print(f"[green]✓ {len(threats)} threats collected[/green]")
 
-        # Save first, so the Analyst and MITRE updates have rows to write to
-        console.print("\n[blue]💾 Phase 2: Save to database[/blue]")
+        console.print("\n[blue]⚖️  Phase 2: Patch priority (CVSS + KEV + EPSS)[/blue]")
+        if demo:
+            snapshot_epss = {t["cve_id"]: (t["epss"], t.get("epss_percentile")) for t in threats
+                             if t.get("epss") is not None}
+            prioritize(threats, epss_lookup=snapshot_epss)
+        else:
+            prioritize(threats)
+        with_epss = sum(1 for t in threats if t.get("epss") is not None)
+        console.print(f"[green]✓ Scored {len(threats)} CVEs ({with_epss} with EPSS data)[/green]")
+
+        # Save first, so later updates have rows to write to
+        console.print("\n[blue]💾 Phase 3: Save to database[/blue]")
         self.db.save_threat_batch(threats, source="Demo snapshot" if demo else "API Collection")
 
-        console.print("\n[blue]🧠 Phase 3: AI analysis[/blue]")
-        threats = self.analyze(threats)
+        console.print("\n[blue]🐶 Phase 4: Match against your tech stack[/blue]")
+        patch_list = self.watchdog.generate_alerts(threats)
+        for t in threats:
+            self.db.update_fields(t["cve_id"], {"matched_products": t.get("matched_products", []),
+                                                "match_type": t.get("match_type", "none")})
 
-        console.print("\n[blue]🎯 Phase 4: MITRE ATT&CK mapping[/blue]")
+        console.print("\n[blue]🧠 Phase 5: AI analysis[/blue]")
+        threats = self.analyze(threats, patch_list)
+        summaries = {t["cve_id"]: t.get("ai_summary") for t in threats}
+        for t in patch_list:
+            t["ai_summary"] = summaries.get(t["cve_id"]) or t.get("ai_summary")
+
+        console.print("\n[blue]🎯 Phase 6: MITRE ATT&CK mapping[/blue]")
         threats = self.mitre.map_all_threats(threats)
         self.mitre.save_to_db(threats)
         self.mitre.print_summary(threats)
 
-        console.print("\n[blue]🐶 Phase 5: Match against your tech stack[/blue]")
-        self.watchdog.generate_alerts(threats)
+        console.print("\n[blue]📊 Phase 7: Reports[/blue]")
+        profile = self.watchdog.org_profile
+        html_path = self.reporter.generate_html_report(threats, patch_list, profile)
+        self.reporter.generate_console_report(threats, patch_list)
+        self.reporter.generate_markdown_report(threats, patch_list, profile)
+        self.patch_list = patch_list
 
-        console.print("\n[blue]📊 Phase 6: Reports[/blue]")
-        html_path = self.reporter.generate_html_report(threats)
-        self.reporter.generate_console_report(threats)
-        self.reporter.generate_markdown_report(threats)
-
-        console.print("\n[blue]🗑️  Phase 7: Retention[/blue]")
+        console.print("\n[blue]🗑️  Phase 8: Retention[/blue]")
         removed = self.db.cleanup_old_data(days_to_keep=settings.RETENTION_DAYS)
         console.print(f"[green]✓ Removed {removed} threats older than {settings.RETENTION_DAYS} days[/green]")
 
-        console.print("\n[blue]📧 Phase 8: Alerts[/blue]")
+        console.print("\n[blue]📧 Phase 9: Alerts[/blue]")
         alerted = run_alerts()
-        console.print(f"[green]✓ {alerted} new critical threat(s) found for alerting[/green]")
+        console.print(f"[green]✓ {alerted} new 'Patch now' CVE(s) in your stack found for alerting[/green]")
 
         console.print(f"\n[green]✓ Done at {datetime.now():%Y-%m-%d %H:%M}. HTML report: {html_path}[/green]")
         return threats

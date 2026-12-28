@@ -1,152 +1,102 @@
 #!/usr/bin/env python3
 """
-Reporter Agent - Threat Intelligence Reporting
-=====================
-Generates HTML dashboard, console output, and markdown reports
+Reporter Agent - Patch Reports
+==============================
+Writes the patch list as an HTML page and a Markdown file, and prints a
+short summary to the console.
 """
+
+from datetime import datetime
+from pathlib import Path
 
 import jinja2
 from rich.console import Console
 from rich.panel import Panel
-from datetime import datetime
 
 import settings
 
 console = Console()
 
+
+def _counts(threats):
+    return {sev: sum(1 for t in threats if t.get('severity') == sev)
+            for sev in ('Critical', 'High', 'Medium', 'Low')}
+
+
 class ReporterAgent:
     """Threat intelligence reporting agent"""
-    
+
     def __init__(self, template_path=None):
-        self.template = str(template_path or (settings.TEMPLATE_DIR / 'report.html'))
-    
-    def generate_console_report(self, threats):
-        """Generate console summary output"""
-        console.print("\n[bold cyan]╔════════════════════════════════════════════╗")
-        console.print("[bold cyan]║   SECURITY THREAT INTELLIGENCE REPORT      ║")
-        console.print("[bold cyan]╚════════════════════════════════════════════╝\n")
-        
-        # Executive summary
-        critical = len([t for t in threats if t['severity'] == 'Critical'])
-        high = len([t for t in threats if t['severity'] == 'High'])
-        medium = len([t for t in threats if t['severity'] == 'Medium'])
-        low = len([t for t in threats if t['severity'] == 'Low'])
-        
-        console.print(Panel(
-            f"📊 EXECUTIVE SUMMARY\n"
-            f"Total Threats Analyzed: {len(threats)}\n"
-            f"Critical: {critical} | High: {high} | Medium: {medium} | Low: {low}\n"
-            f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
-            title="🎯 Executive Summary",
-            border_style="blue"
-        ))
-        
-        # Top threats
-        top_threats = sorted(threats, key=lambda x: x['cvss_score'], reverse=True)[:3]
-        console.print("\n[bold red]🚨 TOP THREATS:\n")
-        
-        for i, threat in enumerate(top_threats, 1):
-            console.print(f"[bold red]#{i}[/] {threat['cve_id']} - {threat['severity']} (CVSS: {threat['cvss_score']})")
-            console.print(f"    [yellow]{threat['title']}[/]")
-            console.print()
-    
-    def generate_html_report(self, threats, org_profile=None):
-        """Generate HTML dashboard report"""
-        # Prepare data for template
-        html_data = {
+        self.template = Path(template_path or (settings.TEMPLATE_DIR / 'report.html'))
+
+    def _context(self, threats, patch_list, org_profile):
+        patch_list = patch_list if patch_list is not None else []
+        org_profile = org_profile or {}
+        return {
+            'org_name': org_profile.get('org_name', 'Your business'),
+            'tech_stack': org_profile.get('tech_stack', []),
             'total_threats': len(threats),
-            'critical_count': len([t for t in threats if t['severity'] == 'Critical']),
-            'high_count': len([t for t in threats if t['severity'] == 'High']),
-            'avg_score': round(sum(t['cvss_score'] for t in threats) / len(threats), 1) if threats else 0,
-            'highest_threat': max(threats, key=lambda x: x['cvss_score']) if threats else {'cve_id': 'N/A'},
-            'now': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            'threats': sorted(threats, key=lambda x: x['cvss_score'], reverse=True)[:10]  # Top 10
+            'counts': _counts(threats),
+            'kev_count': sum(1 for t in threats if t.get('kev') or t.get('exploit_available')),
+            'patch_list': patch_list,
+            'patch_now': [t for t in patch_list if t.get('priority_label') == 'Patch now'],
+            'now': datetime.now().strftime('%Y-%m-%d %H:%M'),
         }
-        
-        # Read template
+
+    def generate_console_report(self, threats, patch_list=None):
+        c = _counts(threats)
+        lines = [f"CVEs reviewed: {len(threats)}",
+                 f"Critical: {c['Critical']} | High: {c['High']} | Medium: {c['Medium']} | Low: {c['Low']}"]
+        if patch_list is not None:
+            now = sum(1 for t in patch_list if t.get('priority_label') == 'Patch now')
+            lines.append(f"Affect your stack: {len(patch_list)} ({now} to patch now)")
+        console.print(Panel("\n".join(lines), title="📊 Summary", border_style="blue"))
+
+    def generate_html_report(self, threats, patch_list=None, org_profile=None):
         try:
-            with open(self.template, 'r') as f:
-                template_content = f.read()
-        except FileNotFoundError:
-            console.print(f"[red]Template not found: {self.template}[/red]")
-            return ""
-        
-        # Render template
-        try:
-            # Simple string replacement (not using full Jinja2 in this demo)
-            html_content = template_content
-            for key, value in html_data.items():
-                html_content = html_content.replace(f"{{{{{key}}}}}", str(value))
-            
-            # Write output file
-            settings.ensure_dirs()
-            output_path = str(settings.OUTPUT_DIR / 'report.html')
-            with open(output_path, 'w') as f:
-                f.write(html_content)
-            
-            console.print(f"\n[green]✓ HTML report generated: {output_path}[/green]")
-            return output_path
-            
+            env = jinja2.Environment(
+                loader=jinja2.FileSystemLoader(str(self.template.parent)),
+                autoescape=jinja2.select_autoescape(['html']),
+            )
+            html = env.get_template(self.template.name).render(**self._context(threats, patch_list, org_profile))
         except Exception as e:
             console.print(f"[red]✗ Error generating HTML report: {str(e)}[/red]")
             return ""
-    
-    def generate_markdown_report(self, threats):
-        """Generate markdown report for documentation"""
-        md_lines = [
-            "# 🔒 Threat Intelligence Report",
-            f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        settings.ensure_dirs()
+        output_path = settings.OUTPUT_DIR / 'report.html'
+        output_path.write_text(html)
+        console.print(f"[green]✓ HTML report generated: {output_path}[/green]")
+        return str(output_path)
+
+    def generate_markdown_report(self, threats, patch_list=None, org_profile=None):
+        ctx = self._context(threats, patch_list, org_profile)
+        lines = [
+            f"# Patch report for {ctx['org_name']}",
+            f"Generated {ctx['now']}",
             "",
-            "## 📊 Executive Summary",
-            f"- **Total Threats**: {len(threats)}",
-            f"- **Critical**: {len([t for t in threats if t['severity'] == 'Critical'])}",
-            f"- **High**: {len([t for t in threats if t['severity'] == 'High'])}",
+            f"- CVEs reviewed: {ctx['total_threats']} ({ctx['kev_count']} actively exploited)",
+            f"- Affect your stack: {len(ctx['patch_list'])}",
+            f"- Patch now: {len(ctx['patch_now'])}",
             "",
-            "## 🚨 Critical Threats",
+            "## Your patch list",
             "",
         ]
-        
-        for threat in sorted(threats, key=lambda x: x['cvss_score'], reverse=True)[:5]:
-            md_lines.extend([
-                f"### {threat['cve_id']}",
-                f"- **Severity**: {threat['severity']}",
-                f"- **CVSS Score**: {threat['cvss_score']}",
-                f"- **Product**: {threat.get('product', threat.get('title', 'Various'))}",
-                f"- **Title**: {threat['title']}",
-                "",
-                f"**Description**:",
-                f"{threat['description']}",
-                "",
-            ])
-        
-        markdown = '\n'.join(md_lines)
-        
-        # Write markdown file
+        if not ctx['patch_list']:
+            lines.append("Nothing in this run affects your tech stack.")
+        for t in ctx['patch_list'][:25]:
+            lines += [
+                f"### {t['cve_id']}: {t.get('priority_label', 'Unrated')} (score {t.get('priority_score', '-')})",
+                f"- Affects: {', '.join(t.get('matched_products') or [])}",
+                f"- CVSS {t.get('cvss_score')} {t.get('severity')}"
+                + (" · actively exploited (CISA KEV)" if t.get('kev') else "")
+                + (f" · EPSS {t['epss']:.1%}" if t.get('epss') is not None else ""),
+            ]
+            if t.get('kev_due_date'):
+                lines.append(f"- CISA fix-by date: {t['kev_due_date']}")
+            summary = t.get('ai_summary') or t.get('description') or ''
+            lines += ["", summary, ""]
         settings.ensure_dirs()
-        output_path = str(settings.OUTPUT_DIR / 'report.md')
-        with open(output_path, 'w') as f:
-            f.write(markdown)
-        
+        output_path = settings.OUTPUT_DIR / 'report.md'
+        output_path.write_text("\n".join(lines))
         console.print(f"[green]✓ Markdown report generated: {output_path}[/green]")
-        return output_path
-
-if __name__ == "__main__":
-    console.print("[yellow]📝 Reporter Agent - Generating Reports[/yellow]")
-    
-    # Sample threats
-    threats = [
-        {'cve_id': 'CVE-2024-1001', 'severity': 'Critical', 'cvss_score': 9.8, 'title': 'Windows SMB RCE', 'product': 'Windows Server', 'description': 'Remote code execution'},
-        {'cve_id': 'CVE-2024-2001', 'severity': 'High', 'cvss_score': 7.5, 'title': 'Linux Kernel Memory', 'product': 'Linux Kernel', 'description': 'Memory corruption'},
-        {'cve_id': 'CVE-2024-3001', 'severity': 'High', 'cvss_score': 8.1, 'title': 'Docker Escaping', 'product': 'Docker Engine', 'description': 'Container breakout'},
-    ]
-    
-    reporter = ReporterAgent()
-    
-    # Generate console report
-    reporter.generate_console_report(threats)
-    
-    # Generate HTML report
-    html_path = reporter.generate_html_report(threats)
-    
-    # Generate markdown report
-    md_path = reporter.generate_markdown_report(threats)
+        return str(output_path)
