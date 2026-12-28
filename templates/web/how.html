@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}How it works · Patch Watch{% endblock %}
+{% block content %}
+<h1>How Patch Watch works</h1>
+<p class="muted">Six AI agents run in order every few hours. Each one does one job.</p>
+
+<div class="card">
+  <table>
+    <tr><th>Agent</th><th>What it does</th></tr>
+    <tr><td><b>Scout</b></td><td>Pulls new vulnerabilities (CVEs) from NIST's National Vulnerability Database and the ones CISA says attackers are using right now.</td></tr>
+    <tr><td><b>Prioritizer</b></td><td>Scores each CVE from 0 to 100: how bad it is (CVSS), whether attackers are using it (CISA KEV) and how likely an attack is in the next 30 days (FIRST.org EPSS).</td></tr>
+    <tr><td><b>Matcher and Watchdog</b></td><td>Keep only the CVEs that hit software your business runs, using NIST's product data ({{ catalog_size }} products supported), and rank them.</td></tr>
+    <tr><td><b>Analyst</b></td><td>Explains the most urgent ones in plain English, with Claude or a local model.</td></tr>
+    <tr><td><b>MITRE Mapper</b></td><td>Tags each CVE with the attacker techniques it enables (MITRE ATT&amp;CK).</td></tr>
+    <tr><td><b>Briefer</b></td><td>Writes each business a one-minute daily brief and can email it.</td></tr>
+  </table>
+</div>
+
+<h2>The priority score</h2>
+<div class="card">
+  <table>
+    <tr><th>Signal</th><th>Points</th></tr>
+    <tr><td>CVSS base score (how bad it is if exploited)</td><td>up to 45</td></tr>
+    <tr><td>Listed by CISA as actively exploited</td><td>30</td></tr>
+    <tr><td>EPSS: chance of exploitation in the next 30 days</td><td>up to 25</td></tr>
+  </table>
+  <p class="muted">Without an EPSS score yet, CVSS counts for up to 70. Anything CISA lists as exploited is always "Patch now".</p>
+  <p><span class="label l-now">Patch now</span> 65+ · <span class="label l-week">Patch this week</span> 45+ · <span class="label l-plan">Plan to patch</span> 25+ · <span class="label l-mon">Monitor</span> below 25</p>
+</div>
+
+<h2>What it doesn't do</h2>
+<div class="card">
+  <p>Patch Watch knows which products a business runs, not which versions. A listed CVE may already be fixed on your machines. It never connects to or scans your systems.</p>
+</div>
+{% endblock %}

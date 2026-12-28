@@ -39,7 +39,7 @@ pipeline_state = {
 
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(str(settings.DB_PATH))
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -438,9 +438,40 @@ def run_status():
     })
 
 
+@app.route('/healthz')
+def healthz():
+    """Health check for hosting platforms"""
+    try:
+        conn = get_db()
+        count = conn.execute("SELECT COUNT(*) FROM threats").fetchone()[0]
+        conn.close()
+    except Exception:
+        count = None
+    return jsonify({"ok": True, "threats": count})
+
+
+def _schedule_loop(hours):
+    """Run the pipeline every `hours` hours, inside the web server."""
+    import time
+    while True:
+        time.sleep(hours * 3600)
+        if not pipeline_state["running"]:
+            run_pipeline_background()
+
+
+def start_scheduler():
+    if settings.SCHEDULE_HOURS > 0 and not getattr(app, "_scheduler_started", False):
+        app._scheduler_started = True
+        threading.Thread(target=_schedule_loop, args=(settings.SCHEDULE_HOURS,), daemon=True).start()
+        print(f"Pipeline scheduled every {settings.SCHEDULE_HOURS:g} hours")
+
+
+start_scheduler()
+
+
 # ─── Start ────────────────────────────────────────────────────────────────────
 if __name__ == '__main__':
-    print("\n🛡️  Threat Intelligence Platform API")
+    print("\n🛡️  Patch Watch")
     print("=" * 40)
     host = os.getenv("PW_API_HOST", "127.0.0.1")
     port = int(os.getenv("PW_API_PORT", "5001"))

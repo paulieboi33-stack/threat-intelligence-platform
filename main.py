@@ -60,6 +60,21 @@ def load_demo_snapshot(path=None):
     return threats
 
 
+def record_run(demo, count):
+    """Note what the last run used, so the web app can say how fresh the data is."""
+    info = {"at": datetime.now().isoformat(timespec="minutes"), "mode": "demo" if demo else "live", "count": count}
+    if demo:
+        try:
+            info["snapshot"] = json.loads(settings.DEMO_SNAPSHOT_PATH.read_text()).get("description", "")
+        except (OSError, json.JSONDecodeError):
+            pass
+    try:
+        settings.VAR_DIR.mkdir(parents=True, exist_ok=True)
+        (settings.VAR_DIR / "last_run.json").write_text(json.dumps(info))
+    except OSError:
+        pass
+
+
 class ThreatIntelPipeline:
     """Runs every agent in order and keeps the database in step."""
 
@@ -83,6 +98,7 @@ class ThreatIntelPipeline:
         if not threats:
             console.print("[yellow]⚠️  No live data (feeds unreachable). Falling back to the demo snapshot.[/yellow]")
             threats = load_demo_snapshot()
+            self.used_snapshot = True
         return threats
 
     def analyze(self, threats, patch_list=()):
@@ -127,6 +143,7 @@ class ThreatIntelPipeline:
         ))
 
         console.print("\n[green]📦 Phase 1: Collection[/green]")
+        self.used_snapshot = demo
         threats = self.collect(demo=demo)
         console.print(f"[green]✓ {len(threats)} threats collected[/green]")
 
@@ -187,6 +204,7 @@ class ThreatIntelPipeline:
         alerted = run_alerts()
         console.print(f"[green]✓ {alerted} new 'Patch now' CVE(s) in your stack found for alerting[/green]")
 
+        record_run(self.used_snapshot, len(threats))
         console.print(f"\n[green]✓ Done at {datetime.now():%Y-%m-%d %H:%M}. HTML report: {html_path}[/green]")
         return threats
 

@@ -84,6 +84,7 @@ class TempDirTestCase(unittest.TestCase):
             mock.patch.object(settings, "DATA_DIR", tmp),
             mock.patch.object(settings, "ALERT_STATE_PATH", tmp / "alert_state.json"),
             mock.patch.object(settings, "PROFILES_DIR", tmp / "profiles"),
+            mock.patch.object(settings, "VAR_DIR", tmp),
             mock.patch.object(analyst, "DB_PATH", str(self.db_path)),
             mock.patch.object(mitre_mapper, "DB_PATH", str(self.db_path)),
             mock.patch.object(alerter, "DB_PATH", str(self.db_path)),
@@ -543,6 +544,21 @@ class TestWebApp(TempDirTestCase):
         self.assertIn("Give the business a name", r.get_data(as_text=True))
         r = self.client.post("/businesses/new", data={"csrf": "wrong", "org_name": "X", "tech_stack": ["Linux"]})
         self.assertEqual(r.status_code, 400)
+
+    def test_health_and_info_pages(self):
+        r = self.client.get("/healthz")
+        self.assertEqual(r.get_json(), {"ok": True, "threats": 2})
+        self.assertIn("priority score", self.client.get("/how-it-works").get_data(as_text=True))
+        missing = self.client.get("/nope")
+        self.assertEqual(missing.status_code, 404)
+        self.assertIn("Page not found", missing.get_data(as_text=True))
+
+    def test_data_banner_says_demo_or_live(self):
+        import main
+        main.record_run(True, 2)
+        self.assertIn("Demo mode", self.client.get("/").get_data(as_text=True))
+        main.record_run(False, 2)
+        self.assertIn("Live data", self.client.get("/").get_data(as_text=True))
 
     def test_edit_and_unknown_business(self):
         self.client.post("/businesses/new", data={"csrf": self.csrf(), "org_name": "Shop",

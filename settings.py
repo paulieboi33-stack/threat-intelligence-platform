@@ -23,14 +23,17 @@ def _path(env_name: str, default: Path) -> Path:
     return Path(value).expanduser().resolve() if value else default
 
 
-DATA_DIR = _path("PW_DATA_DIR", BASE_DIR / "data")
-OUTPUT_DIR = _path("PW_OUTPUT_DIR", BASE_DIR / "outputs")
+DATA_DIR = _path("PW_DATA_DIR", BASE_DIR / "data")          # bundled data (demo snapshot, samples)
+# Where the app writes: the database, business profiles, alert state and
+# outputs. On a host, point PW_VAR_DIR at a persistent disk.
+VAR_DIR = _path("PW_VAR_DIR", DATA_DIR)
+OUTPUT_DIR = _path("PW_OUTPUT_DIR", VAR_DIR / "outputs" if os.getenv("PW_VAR_DIR") else BASE_DIR / "outputs")
 TEMPLATE_DIR = BASE_DIR / "templates"
 AGENTS_DIR = BASE_DIR / "agents"
 
-DB_PATH = _path("PW_DB_PATH", DATA_DIR / "threats.db")
+DB_PATH = _path("PW_DB_PATH", VAR_DIR / "threats.db")
 ORG_PROFILE_PATH = _path("PW_ORG_PROFILE", DATA_DIR / "org_profile.json")
-ALERT_STATE_PATH = DATA_DIR / "alert_state.json"
+ALERT_STATE_PATH = VAR_DIR / "alert_state.json"
 DEMO_SNAPSHOT_PATH = DATA_DIR / "demo" / "threats_snapshot.json"
 
 # Threat feeds
@@ -58,7 +61,12 @@ SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USER)
 
 # Daily brief
 BRIEF_EMAIL = os.getenv("PW_BRIEF_EMAIL", "false").lower() in ("1", "true", "yes")
-PROFILES_DIR = DATA_DIR / "profiles"
+PROFILES_DIR = _path("PW_PROFILES_DIR", VAR_DIR / "profiles")
+SAMPLE_PROFILES_DIR = DATA_DIR / "profiles"
+
+# Run the pipeline from inside the web server every N hours (0 = off).
+# Use this on a host without cron.
+SCHEDULE_HOURS = float(os.getenv("PW_SCHEDULE_HOURS", "0"))
 
 # Data retention
 RETENTION_DAYS = int(os.getenv("PW_RETENTION_DAYS", "90"))
@@ -67,5 +75,5 @@ MAX_THREATS = int(os.getenv("PW_MAX_THREATS", "5000"))
 
 def ensure_dirs() -> None:
     """Create the data and output folders if they don't exist."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    VAR_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

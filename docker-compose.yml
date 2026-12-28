@@ -7,7 +7,7 @@ services:
       - path: .env
         required: false
     volumes:
-      - pw-data:/app/data
+      - pw-data:/app/var
 
   # One live collection run:  docker compose run --rm pipeline
   pipeline:
@@ -18,7 +18,7 @@ services:
       - path: .env
         required: false
     volumes:
-      - pw-data:/app/data
+      - pw-data:/app/var
 
 volumes:
   pw-data:

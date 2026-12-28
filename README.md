@@ -72,6 +72,10 @@ docker compose up web                     # web app on :5001
 docker compose run --rm pipeline          # one live collection run
 ```
 
+### Host it
+
+`render.yaml` and `fly.toml` are ready to use, and [docs/deploy.md](docs/deploy.md) has the steps for Render, Fly.io, Railway and a laptop. The container runs gunicorn, seeds itself on first start, exposes `/healthz`, and can refresh its own data every few hours with `PW_SCHEDULE_HOURS`.
+
 ### Schedule it
 
 ```cron
@@ -141,7 +145,7 @@ Your tech stack lives in `data/org_profile.json`:
 python3 -m unittest discover -s tests -v
 ```
 
-50 tests, all offline: the feeds and the AI are mocked and each test uses a temporary database. They cover feed parsing (CPEs, KEV marks, failures), product matching and its false-positive guards, the priority score and EPSS, the Claude and Ollama client (call shape, refusals, errors), the Analyst, the daily brief, database upserts and schema upgrades, ATT&CK mapping, the patch list, WordPress plugin filtering, the web app (adding and editing a business, form checks, CSRF, unknown pages), reports, alerts, and a full demo run of the pipeline.
+52 tests, all offline: the feeds and the AI are mocked and each test uses a temporary database. They cover feed parsing (CPEs, KEV marks, failures), product matching and its false-positive guards, the priority score and EPSS, the Claude and Ollama client (call shape, refusals, errors), the Analyst, the daily brief, database upserts and schema upgrades, ATT&CK mapping, the patch list, WordPress plugin filtering, the web app (adding and editing a business, form checks, CSRF, unknown pages), reports, alerts, and a full demo run of the pipeline.
 
 ---
 
@@ -163,7 +167,8 @@ python3 scripts/refresh_demo_snapshot.py --days 60 --limit 1500
 - [x] Week 2: precise product matching (NVD CPE data) and a patch priority score (CVSS + KEV + EPSS)
 - [x] Week 3: daily plain-English brief per business, hosted LLM option with Ollama fallback
 - [x] Week 4: one web app: pick your stack, see what to patch, get alerts
-- [ ] Week 5: deploy and polish
+- [x] Week 5: ready to host (gunicorn, health check, in-app schedule, Render and Fly configs) and polish (data freshness banner, How it works page, friendly errors)
+- [ ] Week 5: pick a host and deploy
 - [ ] Week 6: rehearse and freeze
 
 ---

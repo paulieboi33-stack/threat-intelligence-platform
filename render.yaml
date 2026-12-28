@@ -1,0 +1,22 @@
+# Render Blueprint: deploys Patch Watch from this repo.
+# In Render: New > Blueprint, pick this repo. Starter plan + 1 GB disk.
+services:
+  - type: web
+    name: patch-watch
+    runtime: docker
+    plan: starter
+    branch: product/patch-watch
+    healthCheckPath: /healthz
+    disk:
+      name: patch-watch-data
+      mountPath: /app/var
+      sizeGB: 1
+    envVars:
+      - key: PW_SECRET_KEY
+        generateValue: true
+      - key: PW_SCHEDULE_HOURS
+        value: "6"
+      - key: NVD_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

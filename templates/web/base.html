@@ -37,12 +37,21 @@
   .errors { background: #fde2e1; color: #b42318; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
   .row { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
   .summary { margin-top: 6px; font-size: 14px; line-height: 1.45; }
+  .status { font-size: 13px; }
+  .status-live { background: #dcfae6; color: #067647; }
+  .status-demo { background: #feefc7; color: #b54708; }
+  .status-none { background: #eef0f4; color: #475467; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  @media (max-width: 560px) { .row { flex-direction: column; } h1 { font-size: 21px; } }
 </style>
 </head>
 <body>
-<header><div class="wrap"><a href="{{ url_for('web.home') }}">🛡️ Patch Watch</a><a href="{{ url_for('web.new_business') }}">+ Add a business</a></div></header>
+<header><div class="wrap"><a href="{{ url_for('web.home') }}">🛡️ Patch Watch</a><span><a href="{{ url_for('web.how_it_works') }}" style="font-weight:400;margin-right:16px">How it works</a><a href="{{ url_for('web.new_business') }}">+ Add a business</a></span></div></header>
+<div class="status status-{{ data_status.mode }}"><div class="wrap" style="padding-top:8px;padding-bottom:8px">{{ data_status.text }}</div></div>
 <main class="wrap">
 {% block content %}{% endblock %}
 </main>
+<footer class="wrap muted" style="padding-top:0">Data: NIST National Vulnerability Database, CISA Known Exploited Vulnerabilities, FIRST.org EPSS. Patch Watch is a student project and does not replace a security review.</footer>
 </body>
 </html>

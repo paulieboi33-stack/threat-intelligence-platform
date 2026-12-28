@@ -146,9 +146,23 @@ def check_csrf():
         abort(400, "This form expired. Go back, reload the page and try again.")
 
 
+def data_status():
+    """What the pages say about how fresh the data is."""
+    path = settings.VAR_DIR / "last_run.json"
+    try:
+        info = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {"mode": "none", "text": "No data yet. Run python3 main.py to load vulnerabilities."}
+    when = info.get("at", "").replace("T", " ")
+    if info.get("mode") == "demo":
+        snap = (info.get("snapshot") or "").split(", for offline demos")[0].rstrip(".")
+        return {"mode": "demo", "text": f"Demo mode. {snap or 'A saved snapshot of real CVEs'}."}
+    return {"mode": "live", "text": f"Live data from NIST and CISA, last checked {when}."}
+
+
 @bp.app_context_processor
 def inject():
-    return {"csrf_token": csrf_token}
+    return {"csrf_token": csrf_token, "data_status": data_status()}
 
 
 # ── pages ─────────────────────────────────────────────────────────────────
@@ -202,6 +216,17 @@ def edit_business(slug):
             return redirect(url_for("web.business", slug=slug))
         profile = {**updated, "slug": slug}
     return render_template("edit.html", profile=profile, errors=errors, categories=CATEGORIES, is_new=False)
+
+
+@bp.route("/how-it-works")
+def how_it_works():
+    return render_template("how.html", catalog_size=len(PRODUCT_CATALOG))
+
+
+@bp.app_errorhandler(404)
+def not_found(e):
+    return render_template("message.html", title="Page not found",
+                           text="That page doesn't exist. It may be a business that was removed."), 404
 
 
 @bp.route("/b/<slug>/brief")
