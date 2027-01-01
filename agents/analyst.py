@@ -20,6 +20,7 @@ console = Console()
 
 import settings
 import brief_check
+import runlog
 from llm import LLMClient
 
 
@@ -100,6 +101,8 @@ Reply with JSON only, with exactly these fields:
                         fallback['rejected'] = problems
                         fallback['rejected_output'] = {k: str(analysis.get(k, ""))[:500]
                                                        for k in ("plain_english", "remediation")}
+                        runlog.log_step("analyst", "ai_answer_rejected", cve_id=threat.get('cve_id'),
+                                        rules=[p["rule"] for p in problems])
                         return fallback
                     analysis['ai_analyzed'] = True
                     analysis['model_used'] = f"{self.llm.provider}:{self.model}"

@@ -35,6 +35,7 @@ from alerter import run_alerts
 from mitre_mapper import MitreMapper
 from prioritizer import prioritize
 import briefer
+import runlog
 from alerter import send_brief_email
 from reporter import ReporterAgent
 from watchdog import WatchdogAgent
@@ -136,6 +137,8 @@ class ThreatIntelPipeline:
         return saved
 
     def run_pipeline(self, demo=False, email_briefs=False):
+        started = datetime.now()
+        runlog.start_run("pipeline")
         console.print(Panel(
             "Scout → Prioritizer → Database → Watchdog → Analyst → MITRE → Reporter → Alerter",
             title="🛡️ Patch Watch pipeline",
@@ -146,6 +149,7 @@ class ThreatIntelPipeline:
         self.used_snapshot = demo
         threats = self.collect(demo=demo)
         console.print(f"[green]✓ {len(threats)} threats collected[/green]")
+        runlog.log_step("scout", "collected", mode="demo" if demo else "live", threats=len(threats))
 
         console.print("\n[blue]⚖️  Phase 2: Patch priority (CVSS + KEV + EPSS)[/blue]")
         if demo:
@@ -156,6 +160,7 @@ class ThreatIntelPipeline:
             prioritize(threats)
         with_epss = sum(1 for t in threats if t.get("epss") is not None)
         console.print(f"[green]✓ Scored {len(threats)} CVEs ({with_epss} with EPSS data)[/green]")
+        runlog.log_step("prioritizer", "scored", threats=len(threats), with_epss=with_epss)
 
         # Save first, so later updates have rows to write to
         console.print("\n[blue]💾 Phase 3: Save to database[/blue]")
@@ -166,6 +171,7 @@ class ThreatIntelPipeline:
         for t in threats:
             self.db.update_fields(t["cve_id"], {"matched_products": t.get("matched_products", []),
                                                 "match_type": t.get("match_type", "none")})
+        runlog.log_step("watchdog", "matched", in_stack=len(patch_list))
 
         console.print("\n[blue]🧠 Phase 5: AI analysis[/blue]")
         # Spend the AI budget on what businesses will read first: every profile's urgent items
@@ -180,11 +186,13 @@ class ThreatIntelPipeline:
         summaries = {t["cve_id"]: t.get("ai_summary") for t in threats}
         for t in patch_list:
             t["ai_summary"] = summaries.get(t["cve_id"]) or t.get("ai_summary")
+        runlog.log_step("analyst", "analyzed", with_ai_summary=sum(1 for v in summaries.values() if v))
 
         console.print("\n[blue]🎯 Phase 6: MITRE ATT&CK mapping[/blue]")
         threats = self.mitre.map_all_threats(threats)
         self.mitre.save_to_db(threats)
         self.mitre.print_summary(threats)
+        runlog.log_step("mitre_mapper", "mapped", threats=len(threats))
 
         console.print("\n[blue]📊 Phase 7: Reports[/blue]")
         profile = self.watchdog.org_profile
@@ -192,6 +200,7 @@ class ThreatIntelPipeline:
         self.reporter.generate_console_report(threats, patch_list)
         self.reporter.generate_markdown_report(threats, patch_list, profile)
         self.patch_list = patch_list
+        runlog.log_step("reporter", "reports_written", html=str(html_path))
 
         console.print("\n[blue]📰 Phase 8: Daily briefs[/blue]")
         self.briefs = self.make_briefs(threats, profiles, email=email_briefs or settings.BRIEF_EMAIL)
@@ -199,12 +208,16 @@ class ThreatIntelPipeline:
         console.print("\n[blue]🗑️  Phase 9: Retention[/blue]")
         removed = self.db.cleanup_old_data(days_to_keep=settings.RETENTION_DAYS)
         console.print(f"[green]✓ Removed {removed} threats older than {settings.RETENTION_DAYS} days[/green]")
+        runlog.log_step("database", "retention", removed=removed)
 
         console.print("\n[blue]📧 Phase 10: Alerts[/blue]")
         alerted = run_alerts()
         console.print(f"[green]✓ {alerted} new 'Patch now' CVE(s) in your stack found for alerting[/green]")
 
+        runlog.log_step("alerter", "alerts_checked", new_patch_now=alerted)
         record_run(self.used_snapshot, len(threats))
+        runlog.log_step("pipeline", "run_finished", seconds=round((datetime.now() - started).total_seconds(), 1),
+                        threats=len(threats), briefs=len(self.briefs or []))
         console.print(f"\n[green]✓ Done at {datetime.now():%Y-%m-%d %H:%M}. HTML report: {html_path}[/green]")
         return threats
 

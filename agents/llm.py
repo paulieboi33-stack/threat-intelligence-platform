@@ -15,10 +15,13 @@ A failed call returns None, so the pipeline never stops because of the AI.
 """
 
 import os
+import sys
+import time
 
 import requests
 
 import settings
+import runlog
 
 
 class LLMClient:
@@ -61,15 +64,25 @@ class LLMClient:
 
     # ── generation ────────────────────────────────────────────────────────
     def generate(self, prompt, system=None, max_tokens=2000):
-        """Return the model's text, or None if no model is available or the call failed."""
+        """Return the model's text, or None if no model is available or the call failed.
+
+        Every call is written to the run log with the agent that made it.
+        """
+        self.last_error = None
+        started, text = time.time(), None
         try:
             if self.provider == "anthropic":
-                return self._generate_anthropic(prompt, system, max_tokens)
-            if self.provider == "ollama":
-                return self._generate_ollama(prompt, system, max_tokens)
+                text = self._generate_anthropic(prompt, system, max_tokens)
+            elif self.provider == "ollama":
+                text = self._generate_ollama(prompt, system, max_tokens)
+            else:
+                return None
         except Exception as e:  # never let the AI step stop the pipeline
             self.last_error = str(e)[:200]
-        return None
+        caller = sys._getframe(1).f_globals.get("__name__", "unknown")
+        runlog.log_llm_call(caller, self.provider, self.model_name, prompt, system, text,
+                            self.last_error, time.time() - started)
+        return text
 
     def _generate_anthropic(self, prompt, system, max_tokens):
         import anthropic

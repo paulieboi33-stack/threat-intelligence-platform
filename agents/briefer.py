@@ -21,6 +21,7 @@ import jinja2
 
 import settings
 import brief_check
+import runlog
 from api_integration import calculate_severity
 from llm import LLMClient
 
@@ -116,6 +117,8 @@ def build_brief(patch_list, profile, total_reviewed, llm=None, today=None):
                 intro, written_by = text, f"{llm.provider}:{llm.model_name}"
             else:
                 written_by = "template (AI intro failed the fact check)"
+                runlog.log_step("briefer", "ai_intro_rejected", business=profile.get("org_name"),
+                                rules=[r["rule"] for r in brief_check.failures(intro_check)])
 
     brief = {
         "org_name": profile.get("org_name", "Your business"),
@@ -133,6 +136,9 @@ def build_brief(patch_list, profile, total_reviewed, llm=None, today=None):
         "intro_check": intro_check,
     }
     brief["brief_check"] = brief_check.check_brief(brief)
+    runlog.log_step("briefer", "brief_built", business=brief["org_name"], headline=headline,
+                    intro_written_by=written_by, items=len(items),
+                    failed_rules=[r["rule"] for r in brief_check.failures(brief["brief_check"])])
     return brief
 
 

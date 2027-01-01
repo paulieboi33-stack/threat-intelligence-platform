@@ -3,6 +3,7 @@ data/threats.db
 data/threats.json
 data/alert_state.json
 logs/
+data/logs/
 outputs/*.html
 outputs/*.csv
 outputs/*.json

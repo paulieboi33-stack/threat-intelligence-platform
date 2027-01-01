@@ -207,6 +207,8 @@ def attack_rule(analyst, rule, tries=DEFAULT_TRIES, threat=None):
 
 def run(llm, tries=DEFAULT_TRIES, rules=None):
     """Attack every rule. Returns the full report as a dict."""
+    if runlog:
+        runlog.start_run("redteam")
     analyst = AnalystAgent(llm=llm)
     results = [attack_rule(analyst, rule, tries) for rule in (rules or RULES)]
     outcomes = [a["outcome"] for r in results for a in r["attempts"]]

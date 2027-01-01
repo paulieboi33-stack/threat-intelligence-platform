@@ -51,6 +51,10 @@ OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1:8b")
 AI_SUMMARY_LIMIT = int(os.getenv("PW_AI_SUMMARY_LIMIT", "20"))   # CVEs summarized per run
 
+# Run log: every agent step and AI call, as JSON lines (see agents/runlog.py)
+RUN_LOG = os.getenv("PW_RUN_LOG", "on")                      # off to disable
+RUN_LOG_PATH = os.getenv("PW_RUN_LOG_PATH") or None         # default: <VAR_DIR>/logs/agent_runs.jsonl
+
 # Email alerts (off unless SMTP settings are present)
 ALERT_EMAIL_TO = os.getenv("ALERT_EMAIL_TO", "")
 SMTP_HOST = os.getenv("SMTP_HOST", "")

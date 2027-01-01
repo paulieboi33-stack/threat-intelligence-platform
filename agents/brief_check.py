@@ -93,7 +93,7 @@ def _links(text, allowed=()):
     allowed = {a.lower() for a in allowed if a}
     found = []
     for m in LINK_RE.finditer(text or ""):
-        token = m.group(0)
+        token = m.group(0).rstrip(".,;:!?")
         if not any(token.lower() in a or a in token.lower() for a in allowed):
             found.append(token)
     return found

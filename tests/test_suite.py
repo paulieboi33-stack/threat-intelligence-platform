@@ -37,6 +37,11 @@ from data.persistence import ThreatDatabase  # noqa: E402
 import briefer  # noqa: E402
 import brief_check  # noqa: E402
 import redteam  # noqa: E402
+import runlog  # noqa: E402
+
+# Keep the run log out of the repo during tests; TempDirTestCase turns it
+# back on inside its throwaway folder.
+settings.RUN_LOG = "off"
 import llm  # noqa: E402
 
 
@@ -87,6 +92,8 @@ class TempDirTestCase(unittest.TestCase):
             mock.patch.object(settings, "ALERT_STATE_PATH", tmp / "alert_state.json"),
             mock.patch.object(settings, "PROFILES_DIR", tmp / "profiles"),
             mock.patch.object(settings, "VAR_DIR", tmp),
+            mock.patch.object(settings, "RUN_LOG", "on"),
+            mock.patch.object(settings, "RUN_LOG_PATH", None),
             mock.patch.object(analyst, "DB_PATH", str(self.db_path)),
             mock.patch.object(mitre_mapper, "DB_PATH", str(self.db_path)),
             mock.patch.object(alerter, "DB_PATH", str(self.db_path)),
@@ -610,6 +617,72 @@ class TestInjectionDefense(TempDirTestCase):
             self.assertEqual(script.main(["--simulate", "--tries", "1"]), 0)
 
 
+class TestRunLog(TempDirTestCase):
+    """Every AI call and agent step lands in the run log."""
+
+    def ollama_client(self, status=200, text="Hello"):
+        client = llm.LLMClient(provider="ollama")
+        resp = fake_response(status, {"response": text})
+        return client, mock.patch("llm.requests.post", return_value=resp)
+
+    def test_ai_call_is_logged_with_its_agent(self):
+        client, post = self.ollama_client()
+        with post:
+            self.assertEqual(client.generate("the prompt", system="the system"), "Hello")
+        [call] = [e for e in runlog.read() if e["type"] == "llm_call"]
+        self.assertEqual(call["agent"], "test_suite")      # the module that called generate()
+        self.assertEqual((call["provider"], call["prompt"], call["system"], call["output"]),
+                         ("ollama", "the prompt", "the system", "Hello"))
+        self.assertTrue(call["ok"])
+        self.assertTrue(str(runlog.log_path()).startswith(self.tmp.name))
+
+    def test_failed_call_is_logged_with_the_error(self):
+        client, post = self.ollama_client(status=500)
+        with post:
+            self.assertIsNone(client.generate("hi"))
+        [call] = [e for e in runlog.read() if e["type"] == "llm_call"]
+        self.assertFalse(call["ok"])
+        self.assertIn("500", call["error"])
+
+    def test_analyst_and_briefer_calls_name_their_agent(self):
+        client, post = self.ollama_client(text=CLEAN_ANALYSIS)
+        with post:
+            analyst.AnalystAgent(llm=client).analyze_threat({"cve_id": "CVE-2026-0001", "description": "d"})
+        self.assertEqual([e["agent"] for e in runlog.read() if e["type"] == "llm_call"], ["analyst"])
+
+    def test_rejections_and_briefs_are_logged(self):
+        bad = json.dumps({"plain_english": "Safe to ignore.", "remediation": "Nothing."})
+        analyst.AnalystAgent(llm=FakeLLM(bad)).analyze_threat({"cve_id": "CVE-2026-0001", "description": "d"})
+        plist, profile = TestBriefer.patch_list(self)
+        briefer.build_brief(plist, profile, 50, llm=FakeLLM("Twelve updates are due."))
+        events = {e["event"]: e for e in runlog.read()}
+        self.assertEqual(events["ai_answer_rejected"]["rules"], ["does_not_downplay_urgent_work"])
+        self.assertIn("numbers_come_from_the_facts", events["ai_intro_rejected"]["rules"])
+        self.assertIn("fact check", events["brief_built"]["intro_written_by"])
+
+    def test_long_text_is_clipped(self):
+        runlog.log_llm_call("x", "p", "m", "a" * (runlog.MAX_TEXT + 50), None, "ok", None, 0.1)
+        self.assertIn("50 more characters", runlog.read()[0]["prompt"])
+
+    def test_off_switch(self):
+        with mock.patch.object(settings, "RUN_LOG", "off"):
+            runlog.log_step("x", "y")
+        self.assertFalse(runlog.log_path().exists())
+
+    def test_runs_are_kept_apart_and_shown(self):
+        runlog.start_run()
+        runlog.log_step("a", "first")
+        second = runlog.start_run()
+        runlog.log_step("b", "second")
+        self.assertEqual([e["event"] for e in runlog.read(run="latest")], ["run_started", "second"])
+        self.assertTrue(all(e["run"] == second for e in runlog.read(run="latest")))
+        sys.path.insert(0, str(REPO / "scripts"))
+        import show_run_log
+        with mock.patch("builtins.print") as printed:
+            self.assertEqual(show_run_log.main([]), 0)
+        self.assertIn("second", " ".join(str(c) for c in printed.call_args_list))
+
+
 class TestWordPressPlugins(unittest.TestCase):
     def cpe(self, vendor, product, target_sw="*"):
         return f"cpe:2.3:a:{vendor}:{product}:1.0:*:*:*:*:{target_sw}:*:*"
@@ -713,6 +786,11 @@ class TestPipelineDemo(TempDirTestCase):
         self.assertEqual(len(pipeline.briefs), len(briefer.load_profiles()))  # temp folder: falls back to org_profile
         for paths in pipeline.briefs:
             self.assertTrue(Path(paths["html"]).is_file())
+        events = [e["event"] for e in runlog.read(run="latest")]
+        self.assertEqual(events[0], "run_started")
+        self.assertEqual(events[-1], "run_finished")
+        for step in ("collected", "scored", "matched", "brief_built", "alerts_checked"):
+            self.assertIn(step, events)
 
 
 if __name__ == "__main__":
