@@ -7,7 +7,9 @@ minute: what to update today, what can wait until later this week, and why.
 
 Every fact in the brief comes from the data (NVD, CISA KEV, EPSS). The AI
 model, when available, only writes the short opening paragraph from those
-facts; without a model the brief is still complete.
+facts; without a model the brief is still complete. That paragraph is then
+checked against the facts with the golden set in brief_check.py, and if any
+rule fails the plain template is used instead.
 """
 
 import json
@@ -18,6 +20,7 @@ from pathlib import Path
 import jinja2
 
 import settings
+import brief_check
 from api_integration import calculate_severity
 from llm import LLMClient
 
@@ -93,6 +96,7 @@ def build_brief(patch_list, profile, total_reviewed, llm=None, today=None):
         f"and {counts['Plan to patch'] + counts['Monitor']} that can wait."
     )
     intro, written_by = fallback_intro, "template"
+    intro_check = []
     llm = llm or LLMClient()
     if llm.available and patch_list:
         facts = {
@@ -107,9 +111,13 @@ def build_brief(patch_list, profile, total_reviewed, llm=None, today=None):
         }
         text = llm.generate("Facts:\n" + json.dumps(facts, indent=1), system=INTRO_SYSTEM, max_tokens=1500)
         if text:
-            intro, written_by = text, f"{llm.provider}:{llm.model_name}"
+            intro_check = brief_check.check_intro(text, facts)
+            if brief_check.passed(intro_check):
+                intro, written_by = text, f"{llm.provider}:{llm.model_name}"
+            else:
+                written_by = "template (AI intro failed the fact check)"
 
-    return {
+    brief = {
         "org_name": profile.get("org_name", "Your business"),
         "slug": slugify(profile.get("org_name")),
         "date": today.isoformat(),
@@ -122,7 +130,10 @@ def build_brief(patch_list, profile, total_reviewed, llm=None, today=None):
         "affecting": len(patch_list),
         "items": items,
         "later_count": max(len(patch_list) - len(items), 0),
+        "intro_check": intro_check,
     }
+    brief["brief_check"] = brief_check.check_brief(brief)
+    return brief
 
 
 def render_markdown(brief: dict) -> str:

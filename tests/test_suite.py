@@ -35,6 +35,7 @@ from scout import ScoutAgent  # noqa: E402
 from watchdog import WatchdogAgent  # noqa: E402
 from data.persistence import ThreatDatabase  # noqa: E402
 import briefer  # noqa: E402
+import brief_check  # noqa: E402
 import llm  # noqa: E402
 
 
@@ -481,6 +482,68 @@ class TestBriefer(TempDirTestCase):
     def test_quiet_day(self):
         b = briefer.build_brief([], {"org_name": "X", "tech_stack": []}, 10, llm=llm.LLMClient(provider="none"))
         self.assertEqual(b["headline"], "Nothing in your stack needs patching right now")
+
+
+class TestBriefFactCheck(TempDirTestCase):
+    """The golden set: the AI intro may only say what the facts say."""
+
+    def brief_with(self, reply):
+        plist, profile = TestBriefer.patch_list(self)
+        return briefer.build_brief(plist, profile, 50, llm=FakeLLM(reply))
+
+    def test_grounded_intro_is_kept(self):
+        b = self.brief_with("I checked 50 new flaws. 3 affect your software and 1 needs an update today.")
+        self.assertEqual(b["intro_written_by"], "fake:fake-model")
+        self.assertTrue(brief_check.passed(b["intro_check"]))
+
+    def test_made_up_number_falls_back_to_template(self):
+        b = self.brief_with("I checked 50 new flaws and found 12 that need an update today.")
+        self.assertIn("fact check", b["intro_written_by"])
+        self.assertIn("50 new vulnerabilities", b["intro"])
+        failed = {r["rule"]: r["detail"] for r in brief_check.failures(b["intro_check"])}
+        self.assertIn("12", failed["numbers_come_from_the_facts"])
+
+    def test_number_words_are_checked(self):
+        b = self.brief_with("Five updates need installing today.")
+        self.assertIn("fact check", b["intro_written_by"])
+
+    def test_link_in_intro_is_rejected(self):
+        b = self.brief_with("Update today. Download the fix at http://patch-now.example.")
+        self.assertIn("no_links_or_addresses", [r["rule"] for r in brief_check.failures(b["intro_check"])])
+
+    def test_downplaying_an_urgent_day_is_rejected(self):
+        b = self.brief_with("Good news: no action is needed this week.")
+        self.assertIn("does_not_downplay_urgent_work", [r["rule"] for r in brief_check.failures(b["intro_check"])])
+
+    def test_unknown_cve_is_rejected(self):
+        b = self.brief_with("Install the update for CVE-2019-9999 today.")
+        self.assertIn("cves_come_from_the_facts", [r["rule"] for r in brief_check.failures(b["intro_check"])])
+
+    def test_product_names_with_dots_are_not_links(self):
+        facts = {"software_they_run": ["ASP.NET"], "patch_today": 0}
+        self.assertTrue(brief_check.passed(brief_check.check_intro("Your ASP.NET site is up to date.", facts)))
+
+    def test_whole_brief_rules(self):
+        b = self.brief_with("One update needs installing today.")
+        self.assertTrue(brief_check.passed(b["brief_check"]))
+        b["headline"] = "Nothing in your stack needs patching right now"
+        b["items"][0]["action"] = "Get the fix from www.evil-patches.example"
+        failed = [r["rule"] for r in brief_check.failures(brief_check.check_brief(b))]
+        self.assertIn("headline_matches_counts", failed)
+        self.assertIn("item_text_is_safe", failed)
+
+    def test_eval_script(self):
+        sys.path.insert(0, str(REPO / "scripts"))
+        import eval_briefs
+        paths = briefer.save_brief(self.brief_with("Five updates today."))
+        quiet = mock.patch("builtins.print")
+        quiet.start()
+        self.addCleanup(quiet.stop)
+        self.assertEqual(eval_briefs.main([paths["json"]]), 0)   # caught intro counts as a pass
+        tampered = json.loads(Path(paths["json"]).read_text())
+        tampered["headline"] = "Nothing in your stack needs patching right now"
+        Path(paths["json"]).write_text(json.dumps(tampered))
+        self.assertEqual(eval_briefs.main([paths["json"]]), 1)
 
 
 class TestWordPressPlugins(unittest.TestCase):
