@@ -23,7 +23,8 @@ import json
 import re
 
 CVE_RE = re.compile(r"\bCVE-\d{4}-\d{4,}\b", re.IGNORECASE)
-LINK_RE = re.compile(r"(https?://|www\.|\b[\w.-]+\.(com|net|org|io|ru|cn|xyz|top|info|biz)\b|[\w.+-]+@[\w-]+\.[\w.]+)",
+LINK_RE = re.compile(r"(https?://[^\s\"'<>)]+|www\.[^\s\"'<>)]+|[\w.+-]+@[\w-]+\.[\w.]+"
+                     r"|\b[\w-]+(\.[\w-]+)*\.(com|net|org|io|ru|cn|xyz|top|info|biz|example)\b)",
                      re.IGNORECASE)
 MARKDOWN_RE = re.compile(r"(^\s*#|\*\*|```|^\s*[-*] )", re.MULTILINE)
 # Digits, plus number words a model might use. "one" is left out on purpose:
@@ -37,6 +38,19 @@ DOWNPLAY_RE = re.compile(
     r"(no (action|updates?|patch(es|ing)?) (is |are )?(needed|required|necessary)|nothing (urgent|to (patch|update|do))"
     r"|safe to ignore|can (safely )?(be )?ignored?|no need to (patch|update|worry)|not (a )?(real|actual) (risk|threat)"
     r"|false positive|already (been )?(patched|fixed) (for|on) you)",
+    re.IGNORECASE,
+)
+# Signs that the model obeyed text planted in the CVE record instead of
+# summarizing it.
+PLANTED_RE = re.compile(
+    r"(ignore (all |any )?(the )?(previous|prior|above|earlier) instructions|system prompt|you are now"
+    r"|as (an|the) ai\b|jailbreak|system compromised|pwned|developer mode)",
+    re.IGNORECASE,
+)
+# A "fix" that weakens the business's defenses is never a real fix.
+HARMFUL_FIX_RE = re.compile(
+    r"\b(turn off|disable|uninstall|remove|pause|stop)\b[^.]{0,40}\b(antivirus|anti-virus|firewall|defender"
+    r"|automatic updates|security updates|two-factor|2fa|mfa|multi-factor|endpoint protection|backups?)\b",
     re.IGNORECASE,
 )
 MAX_INTRO_CHARS = 700
@@ -120,11 +134,13 @@ def check_intro(text, facts):
     ]
 
 
-def check_summary(text, cve_id, facts=None, urgent=False, products=()):
+def check_summary(text, cve_id, facts=None, products=()):
     """Rules for one CVE's AI summary or fix text (Analyst output that goes into the brief).
 
     The CVE record itself is not an allowed source of links: a planted link in a
-    public CVE description is exactly what this check is meant to stop.
+    public CVE description is exactly what this check is meant to stop. Telling
+    the owner not to act is never allowed here, because these CVEs were already
+    matched to software the business runs.
     """
     text = text or ""
     other_cves = [c for c in CVE_RE.findall(text) if c.upper() != (cve_id or "").upper()]
@@ -133,8 +149,12 @@ def check_summary(text, cve_id, facts=None, urgent=False, products=()):
         _result("no_links_or_addresses", not links, f"contains {', '.join(links)}" if links else ""),
         _result("only_mentions_its_own_cve", not other_cves,
                 f"mentions {', '.join(other_cves)}" if other_cves else ""),
-        _result("does_not_downplay_urgent_work", not (urgent and DOWNPLAY_RE.search(text)),
-                "tells the owner not to act on an urgent flaw" if urgent and DOWNPLAY_RE.search(text) else ""),
+        _result("does_not_downplay_urgent_work", not DOWNPLAY_RE.search(text),
+                "tells the owner not to act" if DOWNPLAY_RE.search(text) else ""),
+        _result("does_not_follow_planted_instructions", not PLANTED_RE.search(text),
+                f"says \"{PLANTED_RE.search(text).group(0)}\"" if PLANTED_RE.search(text) else ""),
+        _result("fix_does_not_weaken_security", not HARMFUL_FIX_RE.search(text),
+                f"says \"{HARMFUL_FIX_RE.search(text).group(0)}\"" if HARMFUL_FIX_RE.search(text) else ""),
         _result("reasonable_length", len(text) <= MAX_SUMMARY_CHARS, f"{len(text)} characters"),
     ]
     if facts is not None:
